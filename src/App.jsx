@@ -10,6 +10,7 @@ import LandingPage from './components/LandingPage';
 import GenAiSection from './components/GenAiSection';
 import GenAiAssessment2 from './components/GenAiAssessment2';
 import GenAiAssessment3 from './components/GenAiAssessment3';
+import WebLabReport from './components/WebLabReport';
 import Skiper8 from './components/ui/skiper-ui/skiper8';
 import StudentNameModal from './components/StudentNameModal';
 import OnlineClipboardModal from './components/OnlineClipboardModal';
@@ -68,6 +69,7 @@ export default function App() {
       if (window.location.hash.includes('pdf-guide')) return 'pdf-guide';
       if (window.location.hash.includes('genai-assessment-select')) return 'genai-track-select';
       if (window.location.hash.includes('html-css-assessment-select')) return 'html-css-track-select';
+      if (window.location.hash.includes('web-lab-report')) return 'web-lab-report';
       if (window.location.hash.includes('genai-assessment-3')) return 'genai-assessment-3';
       if (window.location.hash.includes('genai-assessment-2')) return 'genai-assessment-2';
       if (window.location.hash.includes('genai')) return 'genai';
@@ -88,6 +90,9 @@ export default function App() {
       } else if (window.location.hash.includes('html-css-assessment-select')) {
         setSelectedTrack('html-css');
         setCurrentView('html-css-track-select');
+      } else if (window.location.hash.includes('web-lab-report')) {
+        setSelectedTrack('html-css');
+        setCurrentView('web-lab-report');
       } else if (window.location.hash.includes('genai-assessment-3')) {
         setSelectedTrack('genai');
         setSelectedAssessment(3);
@@ -159,6 +164,12 @@ export default function App() {
 
   // Called from TrackAssessmentPage when a specific assessment card is clicked
   const handleSelectAssessment = (track, assessmentNumber) => {
+    if (track === 'html-css' && assessmentNumber === 'lab') {
+      setCurrentView('web-lab-report');
+      window.location.hash = 'web-lab-report';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setSelectedAssessment(assessmentNumber);
     if (track === 'html-css') {
       if (assessmentNumber !== 1) return; // Only assessment 1 active for html-css
@@ -342,6 +353,28 @@ export default function App() {
           />
           <main id="top">
             <GenAiAssessment2
+              studentName={studentName}
+              onBackToAssessments={handleBackToTrackSelect}
+            />
+          </main>
+          <Footer
+            onBackToHome={handleBackToLanding}
+            studentName={studentName}
+          />
+        </>
+      ) : currentView === 'web-lab-report' ? (
+        <>
+          <Navbar
+            onBackToHome={handleBackToLanding}
+            onBackToAssessments={handleBackToTrackSelect}
+            studentName={studentName}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            view="assignment"
+            onOpenClipboard={() => setShowClipboardModal(true)}
+          />
+          <main id="top">
+            <WebLabReport
               studentName={studentName}
               onBackToAssessments={handleBackToTrackSelect}
             />

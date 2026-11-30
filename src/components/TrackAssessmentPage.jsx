@@ -62,6 +62,22 @@ const HTML_CSS_ASSESSMENTS = [
       </svg>
     ),
   },
+  {
+    id: 'lab-report',
+    number: 'lab',
+    badgeText: 'LAB',
+    label: 'Web Dev Lab Report',
+    status: 'active',
+    statusLabel: 'Active',
+    description: '10 practical experiments for Web Application Development, plus a lab report cover page builder.',
+    icon: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 2v6L4 18a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3L15 8V2" />
+        <line x1="8" y1="2" x2="16" y2="2" />
+        <line x1="7" y1="14" x2="17" y2="14" />
+      </svg>
+    ),
+  },
 ];
 
 const GENAI_ASSESSMENTS = [
@@ -237,7 +253,7 @@ export default function TrackAssessmentPage({ track, studentName, onSelectAssess
                 {/* Assessment Number + Label */}
                 <div className="tac-number">
                   <span className="tac-number-text">
-                    {a.number < 10 ? `0${a.number}` : a.number}
+                    {a.badgeText || (a.number < 10 ? `0${a.number}` : a.number)}
                   </span>
                 </div>
                 <h2 className="tac-label">{a.label}</h2>
@@ -246,7 +262,7 @@ export default function TrackAssessmentPage({ track, studentName, onSelectAssess
                 {/* CTA Arrow */}
                 {isActive && (
                   <div className="tac-cta-row">
-                    <span className="tac-cta-text" style={{ color: trackColor }}>Open Assessment</span>
+                    <span className="tac-cta-text" style={{ color: trackColor }}>{a.id === 'lab-report' ? 'Open Lab Report' : 'Open Assessment'}</span>
                     <svg
                       width="16" height="16" viewBox="0 0 24 24" fill="none"
                       stroke={trackColor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
