@@ -35,10 +35,24 @@ export default function Navbar({ onBackToHome, onBackToAssessments, onBackToAssi
         >
           <BrandLogo size={26} />
           <span style={{ fontWeight: 700 }}>
-            {view === 'genai' || track === 'genai' ? 'Generative AI' : 'HTML & CSS'}
+            {view === 'genai' ||
+            view === 'genai-assessment-2' ||
+            view === 'genai-assessment-3' ||
+            view === 'genai-lab-report' ||
+            track === 'genai'
+              ? 'Generative AI'
+              : 'HTML & CSS'}
           </span>
           <span className="pill" style={{ fontSize: '0.7rem', padding: '2px 8px' }}>
-            {view === 'genai'
+            {view === 'genai-lab-report'
+              ? 'Lab Report · CAI3143'
+              : view === 'web-lab-report'
+              ? 'Lab Report · HTML & CSS'
+              : view === 'genai-assessment-3'
+              ? 'Assessment 3 · Gen AI'
+              : view === 'genai-assessment-2'
+              ? 'Assessment 2 · Gen AI'
+              : view === 'genai'
               ? 'Assessment 1 · Gen AI'
               : view === 'github-guide'
               ? (track === 'genai' ? 'Gen AI Guide' : 'Portfolio 101')

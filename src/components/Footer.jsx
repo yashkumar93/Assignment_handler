@@ -36,7 +36,15 @@ export default function Footer({ onBackToHome, studentName }) {
 
         <div className="footer-bottom">
           <span>Copyright &copy; 2026 Yash Kumar / NIAT. All rights reserved.</span>
-          <a href="#top" className="footer-back-top" aria-label="Back to top of page">
+          <a
+            href="#top"
+            className="footer-back-top"
+            aria-label="Back to top of page"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
             <span>Back to top</span>
 
           </a>

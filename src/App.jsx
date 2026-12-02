@@ -10,6 +10,7 @@ import LandingPage from './components/LandingPage';
 import GenAiSection from './components/GenAiSection';
 import GenAiAssessment2 from './components/GenAiAssessment2';
 import GenAiAssessment3 from './components/GenAiAssessment3';
+import GenAiLabReport from './components/GenAiLabReport';
 import WebLabReport from './components/WebLabReport';
 import Skiper8 from './components/ui/skiper-ui/skiper8';
 import StudentNameModal from './components/StudentNameModal';
@@ -26,6 +27,22 @@ const GuideLoadingFallback = () => (
     Loading guide...
   </div>
 );
+
+function resolveRouteFromHash(rawHash = '') {
+  const hash = rawHash.replace(/^#/, '').toLowerCase().trim();
+  if (!hash) return { view: 'landing' };
+  if (hash === 'github-guide') return { view: 'github-guide' };
+  if (hash === 'pdf-guide') return { view: 'pdf-guide' };
+  if (hash === 'genai-assessment-select') return { view: 'genai-track-select', track: 'genai' };
+  if (hash === 'html-css-assessment-select') return { view: 'html-css-track-select', track: 'html-css' };
+  if (hash === 'web-lab-report') return { view: 'web-lab-report', track: 'html-css' };
+  if (hash === 'genai-lab-report') return { view: 'genai-lab-report', track: 'genai' };
+  if (hash === 'genai-assessment-3') return { view: 'genai-assessment-3', track: 'genai', assessment: 3 };
+  if (hash === 'genai-assessment-2') return { view: 'genai-assessment-2', track: 'genai', assessment: 2 };
+  if (hash === 'genai') return { view: 'genai', track: 'genai', assessment: 1 };
+  if (hash === 'html-css') return { view: 'assignment', track: 'html-css', assessment: 1 };
+  return null;
+}
 
 export default function App() {
   const [studentName, setStudentName] = useState(() => {
@@ -58,6 +75,8 @@ export default function App() {
 
   const [selectedTrack, setSelectedTrack] = useState(() => {
     if (typeof window !== 'undefined') {
+      const resolved = resolveRouteFromHash(window.location.hash);
+      if (resolved?.track) return resolved.track;
       if (window.location.hash.includes('genai')) return 'genai';
     }
     return 'html-css';
@@ -65,50 +84,19 @@ export default function App() {
 
   const [currentView, setCurrentView] = useState(() => {
     if (typeof window !== 'undefined') {
-      if (window.location.hash.includes('github-guide')) return 'github-guide';
-      if (window.location.hash.includes('pdf-guide')) return 'pdf-guide';
-      if (window.location.hash.includes('genai-assessment-select')) return 'genai-track-select';
-      if (window.location.hash.includes('html-css-assessment-select')) return 'html-css-track-select';
-      if (window.location.hash.includes('web-lab-report')) return 'web-lab-report';
-      if (window.location.hash.includes('genai-assessment-3')) return 'genai-assessment-3';
-      if (window.location.hash.includes('genai-assessment-2')) return 'genai-assessment-2';
-      if (window.location.hash.includes('genai')) return 'genai';
-      if (window.location.hash.includes('html-css')) return 'assignment';
+      const resolved = resolveRouteFromHash(window.location.hash);
+      if (resolved?.view) return resolved.view;
     }
     return 'landing';
   });
 
   useEffect(() => {
     const handleHash = () => {
-      if (window.location.hash.includes('github-guide')) {
-        setCurrentView('github-guide');
-      } else if (window.location.hash.includes('pdf-guide')) {
-        setCurrentView('pdf-guide');
-      } else if (window.location.hash.includes('genai-assessment-select')) {
-        setSelectedTrack('genai');
-        setCurrentView('genai-track-select');
-      } else if (window.location.hash.includes('html-css-assessment-select')) {
-        setSelectedTrack('html-css');
-        setCurrentView('html-css-track-select');
-      } else if (window.location.hash.includes('web-lab-report')) {
-        setSelectedTrack('html-css');
-        setCurrentView('web-lab-report');
-      } else if (window.location.hash.includes('genai-assessment-3')) {
-        setSelectedTrack('genai');
-        setSelectedAssessment(3);
-        setCurrentView('genai-assessment-3');
-      } else if (window.location.hash.includes('genai-assessment-2')) {
-        setSelectedTrack('genai');
-        setCurrentView('genai-assessment-2');
-      } else if (window.location.hash.includes('genai')) {
-        setSelectedTrack('genai');
-        setCurrentView('genai');
-      } else if (window.location.hash.includes('html-css')) {
-        setSelectedTrack('html-css');
-        setCurrentView('assignment');
-      } else {
-        setCurrentView('landing');
-      }
+      const resolved = resolveRouteFromHash(window.location.hash);
+      if (!resolved) return; // Ignore in-page section anchors like #top or #lab-overview
+      if (resolved.track) setSelectedTrack(resolved.track);
+      if (resolved.assessment) setSelectedAssessment(resolved.assessment);
+      setCurrentView(resolved.view);
     };
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
@@ -164,9 +152,17 @@ export default function App() {
 
   // Called from TrackAssessmentPage when a specific assessment card is clicked
   const handleSelectAssessment = (track, assessmentNumber) => {
-    if (track === 'html-css' && assessmentNumber === 'lab') {
+    if (track === 'html-css' && (assessmentNumber === 'lab' || assessmentNumber === 'lab-report')) {
+      setSelectedTrack('html-css');
       setCurrentView('web-lab-report');
       window.location.hash = 'web-lab-report';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (track === 'genai' && (assessmentNumber === 'lab' || assessmentNumber === 'lab-report')) {
+      setSelectedTrack('genai');
+      setCurrentView('genai-lab-report');
+      window.location.hash = 'genai-lab-report';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -348,7 +344,8 @@ export default function App() {
             studentName={studentName}
             theme={theme}
             onToggleTheme={toggleTheme}
-            view="genai"
+            view="genai-assessment-2"
+            track="genai"
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
           <main id="top">
@@ -370,11 +367,35 @@ export default function App() {
             studentName={studentName}
             theme={theme}
             onToggleTheme={toggleTheme}
-            view="assignment"
+            view="web-lab-report"
+            track="html-css"
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
           <main id="top">
             <WebLabReport
+              studentName={studentName}
+              onBackToAssessments={handleBackToTrackSelect}
+            />
+          </main>
+          <Footer
+            onBackToHome={handleBackToLanding}
+            studentName={studentName}
+          />
+        </>
+      ) : currentView === 'genai-lab-report' ? (
+        <>
+          <Navbar
+            onBackToHome={handleBackToLanding}
+            onBackToAssessments={handleBackToTrackSelect}
+            studentName={studentName}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            view="genai-lab-report"
+            track="genai"
+            onOpenClipboard={() => setShowClipboardModal(true)}
+          />
+          <main id="top">
+            <GenAiLabReport
               studentName={studentName}
               onBackToAssessments={handleBackToTrackSelect}
             />
@@ -392,7 +413,8 @@ export default function App() {
             studentName={studentName}
             theme={theme}
             onToggleTheme={toggleTheme}
-            view="genai"
+            view="genai-assessment-3"
+            track="genai"
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
           <main id="top">

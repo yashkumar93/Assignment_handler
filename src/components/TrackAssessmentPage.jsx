@@ -37,14 +37,13 @@ const HTML_CSS_ASSESSMENTS = [
     id: 'assessment-3',
     number: 3,
     label: 'Assessment 3',
-    status: 'active',
-    statusLabel: 'Active',
-    description: 'Complete the AI Capabilities & Limitations course on Claude Academy and submit your completion badge.',
+    status: 'coming-soon',
+    statusLabel: 'Coming Soon',
+    description: 'Details for Assessment 3 will be announced soon. Stay tuned!',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10"/>
-        <path d="M12 8v4l3 3"/>
-        <path d="M3.05 11a9 9 0 1 1 .5 4"/>
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
       </svg>
     ),
   },
@@ -139,6 +138,22 @@ const GENAI_ASSESSMENTS = [
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="10" />
         <polyline points="12 6 12 12 16 14" />
+      </svg>
+    ),
+  },
+  {
+    id: 'lab-report',
+    number: 'lab',
+    badgeText: 'LAB',
+    label: 'GenAI Lab Report',
+    status: 'active',
+    statusLabel: 'Active',
+    description: '5 practical experiments for CAI3143 Introduction to Generative AI & Principles of AI Lab, plus a cover page builder.',
+    icon: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 2v6L4 18a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3L15 8V2" />
+        <line x1="8" y1="2" x2="16" y2="2" />
+        <line x1="7" y1="14" x2="17" y2="14" />
       </svg>
     ),
   },
