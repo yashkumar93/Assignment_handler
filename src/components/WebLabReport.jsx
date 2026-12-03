@@ -91,7 +91,7 @@ function CheckIcon({ size = 15, color = 'currentColor' }) {
   );
 }
 
-const DONE_STORAGE_KEY = 'web-lab-practicals-done-v1';
+const DONE_STORAGE_KEY = 'web-lab-practicals-done-v2';
 const CHECKLIST_STORAGE_KEY = 'web-lab-checklist-v1';
 
 function loadSetFromStorage(key) {
@@ -126,21 +126,6 @@ const PRACTICALS = [
   {
     n: 2,
     category: 'css',
-    badge: 'CSS Styling',
-    tags: ['Hex Colours', 'Typography', 'background-image'],
-    title: 'Text Styling & Backgrounds',
-    task: 'Style a webpage using CSS text properties, colours (Hex codes), and background images.',
-    show: [
-      'CSS text properties: font-family, font-size, font-weight, font-style, text-align, text-decoration, text-transform, line-height, and letter-spacing.',
-      'All colours defined using Hex codes (for example #1E2D6B or #F15A22) for text, headings, and backgrounds.',
-      'A background image applied to the page or banner section using background-image, background-size, background-repeat, and background-position.',
-      'Clear visual contrast so text remains easily readable over the background image (e.g., overlay or shaded container).',
-    ],
-    idea: 'A travel destination or food blog article featuring a styled hero banner background image and formatted typography.',
-  },
-  {
-    n: 3,
-    category: 'css',
     badge: 'Box Model',
     tags: ['border', 'padding', 'margin', 'border-box'],
     title: 'CSS Box Model & Card Layout',
@@ -154,37 +139,7 @@ const PRACTICALS = [
     idea: 'Course cards, service plan cards, or team profile cards showing title, description, and an action button.',
   },
   {
-    n: 4,
-    category: 'html',
-    badge: 'HTML5 & Media',
-    tags: ['<header>', '<video>', '<audio>', 'Input Types'],
-    title: 'Semantic HTML5 & Multimedia',
-    task: 'Build an HTML5 webpage using semantic elements, multimedia (video/audio), and new input types.',
-    show: [
-      'Semantic HTML5 layout landmarks: <header>, <nav>, <main>, <section>, <article>, <aside>, and <footer>.',
-      'An image wrapped in <figure> with a descriptive <figcaption>.',
-      'Both a <video> and an <audio> player with the controls attribute and nested <source> element.',
-      'An HTML5 form demonstrating new input types (email, tel, url, number, date, range, and color) along with required and placeholder attributes.',
-    ],
-    idea: 'A college workshop or music showcase page with an embedded promo video, audio track, and event registration form.',
-  },
-  {
-    n: 5,
-    category: 'css',
-    badge: 'Selectors',
-    tags: ['.class / #id', ':hover', 'Combinators', 'Specificity'],
-    title: 'Advanced CSS Selectors & Specificity',
-    task: 'Create a styled page using CSS selectors (class, id, pseudo-classes, combinators) and specificity rules.',
-    show: [
-      'Basic selectors: element selector, .class selector, #id selector, universal (*), and grouping (h1, h2).',
-      'Combinators: descendant (div p), child (ul > li), adjacent sibling (h2 + p), and general sibling (h2 ~ p).',
-      'Pseudo-classes: :hover, :focus, :first-child, :last-child, and :nth-child().',
-      'A clear specificity demonstration where the same element is targeted by element, class, and ID rules, with a CSS comment explaining which rule wins and why.',
-    ],
-    idea: 'An interactive navigation bar and styled article feed highlighting different selector behaviours and hover/focus states.',
-  },
-  {
-    n: 6,
+    n: 3,
     category: 'layout',
     badge: 'Flexbox',
     tags: ['display: flex', 'flex-wrap', 'justify-content', 'gap'],
@@ -200,7 +155,7 @@ const PRACTICALS = [
     idea: 'An e-commerce storefront grid for electronics, sneakers, or books.',
   },
   {
-    n: 7,
+    n: 4,
     category: 'layout',
     badge: 'CSS Grid',
     tags: ['display: grid', 'template-areas', 'fr unit', 'minmax()'],
@@ -215,37 +170,7 @@ const PRACTICALS = [
     idea: 'A digital tech magazine homepage featuring a hero lead story, sidebar highlights, and multi-column article cards.',
   },
   {
-    n: 8,
-    category: 'layout',
-    badge: 'Positioning',
-    tags: ['sticky', 'fixed', 'relative / absolute', 'z-index'],
-    title: 'CSS Positioning Techniques',
-    task: 'Build a webpage with a sticky header and fixed sidebar using CSS positioning techniques.',
-    show: [
-      'A top header using position: sticky and top: 0 that remains pinned while scrolling.',
-      'A navigation sidebar using position: fixed that stays stationary on screen.',
-      'Practical use of position: relative and position: absolute (for instance, a notification badge or tag pinned to a card corner).',
-      'Proper z-index layering and content margins/offsets so the fixed sidebar never overlaps main text, plus enough vertical content to scroll.',
-    ],
-    idea: 'A documentation portal or admin dashboard layout with a fixed left menu and sticky top bar.',
-  },
-  {
-    n: 9,
-    category: 'layout',
-    badge: 'Responsive',
-    tags: ['@media', 'viewport', 'Desktop / Tablet / Mobile'],
-    title: 'Responsive Design with Media Queries',
-    task: 'Develop a responsive webpage that adapts to desktop, tablet, and mobile using media queries.',
-    show: [
-      'The viewport meta tag in <head>: <meta name="viewport" content="width=device-width, initial-scale=1.0">.',
-      'At least two CSS breakpoints, such as @media (max-width: 1024px) for tablet and @media (max-width: 600px) for mobile.',
-      'Noticeable layout adaptations across screen sizes (column count, stacked navigation, scaled font sizes, and responsive images).',
-      'Recommended: include three output screenshots (Desktop, Tablet, Mobile) to demonstrate responsiveness clearly.',
-    ],
-    idea: 'A restaurant, startup, or department landing page that shifts from multi-column desktop layout to single-column mobile layout.',
-  },
-  {
-    n: 10,
+    n: 5,
     category: 'layout',
     badge: 'Capstone',
     tags: ['HTML5', 'Flexbox', 'CSS Grid', 'GenAI Tools'],
@@ -287,7 +212,7 @@ const FINAL_CHECKLIST_ITEMS = [
   'Page 1 is the Cover Page containing all 8 required details.',
   'Page 2 is the Index Page table with accurate page numbers.',
   'Question No. 1 begins on Page 3.',
-  'All 10 questions are included in order, each displaying its Question No. and Question Name.',
+  'All 5 questions are included in order, each displaying its Question No. and Question Name.',
   'Complete HTML Code and complete CSS Code appear immediately after each question title.',
   'A clean output-only screenshot appears immediately after the code for every question.',
   'Typography, spacing, and formatting remain consistent from start to finish.',
@@ -511,7 +436,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
   const TOC = [
     ['lab-doc-card', 'Google Doc Reference'],
     ['lab-overview', 'Overview'],
-    ['lab-practicals', 'The 10 Practicals'],
+    ['lab-practicals', 'The 5 Practicals'],
     ['lab-structure', 'Document Format'],
     ['lab-page1', 'Page 1 – Cover'],
     ['lab-page2', 'Page 2 – Index'],
@@ -522,9 +447,9 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
 
   const FILTER_OPTIONS = [
     { id: 'all', label: `All (${PRACTICALS.length})` },
-    { id: 'html', label: 'HTML & HTML5' },
+    { id: 'html', label: 'HTML' },
     { id: 'css', label: 'CSS & Box Model' },
-    { id: 'layout', label: 'Layout & Responsive' },
+    { id: 'layout', label: 'Layout & Portfolio' },
     { id: 'remaining', label: `Remaining (${PRACTICALS.length - doneCount})` },
   ];
 
@@ -690,12 +615,12 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
             Web Development Lab Assignments
           </h1>
           <p style={{ fontSize: '1.06rem', color: '#DBEAFE', margin: '0 0 1rem', fontWeight: 500, maxWidth: 680 }}>
-            Practical Course Assignments &amp; Experiments — Complete 10-practical handbook, formatting template, Google Docs reference, and A4 Cover Page Builder.
+            Practical Course Assignments &amp; Experiments — Complete 5-practical handbook, formatting template, Google Docs reference, and A4 Cover Page Builder.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '1.25rem' }}>
             {[
-              '10 Practicals',
+              '5 Practicals',
               'Web Application Development',
               'Page 1 Cover → Page 2 Index → Page 3+ Questions',
               'HTML + CSS + Output Screenshot',
@@ -760,7 +685,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
               background: activeTab === 'guide' ? 'rgba(255,255,255,0.22)' : BLUE_SUBTLE,
               color: activeTab === 'guide' ? '#fff' : BLUE,
             }}>
-              {doneCount}/10
+              {doneCount}/{PRACTICALS.length}
             </span>
           </button>
 
@@ -875,17 +800,17 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           <GuideSection id="lab-overview" number="1" title="Overview" subtitle="What this lab file covers and how your final document should be structured.">
             <Panel>
               <p style={{ ...TEXT, marginTop: 0, marginBottom: '0.75rem' }}>
-                This lab manual covers <strong>10 Practical Course Assignments &amp; Experiments</strong> for the subject <strong>Web Application Development</strong>.
+                This lab manual covers <strong>5 Practical Course Assignments &amp; Experiments</strong> for the subject <strong>Web Application Development</strong>.
                 Starting with fundamental HTML document structure, each practical builds a core web development skill until you complete a full, responsive portfolio website.
               </p>
               <p style={{ ...TEXT, margin: 0 }}>
-                For every experiment, you must include your complete <strong>HTML Code</strong>, complete <strong>CSS Code</strong>, and a clean <strong>Output Screenshot</strong> of the rendered webpage. All 10 practicals must be compiled into <strong>one single neat document</strong> following this exact three-part page order:
+                For every experiment, you must include your complete <strong>HTML Code</strong>, complete <strong>CSS Code</strong>, and a clean <strong>Output Screenshot</strong> of the rendered webpage. All 5 practicals must be compiled into <strong>one single neat document</strong> following this exact three-part page order:
               </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.7rem', marginTop: '1rem' }}>
                 {[
                   ['Page 1', 'Cover Page', 'lab-page1'],
                   ['Page 2', 'Index Page', 'lab-page2'],
-                  ['Page 3 Onwards', 'Questions 1 – 10', 'lab-page3'],
+                  ['Page 3 Onwards', 'Questions 1 – 5', 'lab-page3'],
                 ].map(([k, v, target]) => (
                   <button
                     key={k}
@@ -905,12 +830,12 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
             </Panel>
           </GuideSection>
 
-          {/* ── 2. The 10 Practicals (with interactive progress tracker & filters) ── */}
+          {/* ── 2. The 5 Practicals (with interactive progress tracker & filters) ── */}
           <GuideSection
             id="lab-practicals"
             number="2"
             title="Practical Course Assignments & Experiments"
-            subtitle="Detailed requirements, suggested topics, and personal progress tracker for all 10 lab questions."
+            subtitle="Detailed requirements, suggested topics, and personal progress tracker for all 5 lab questions."
           >
             {/* Progress Bar Card */}
             <Panel style={{ marginBottom: '0.85rem', padding: '1rem 1.2rem' }}>
@@ -921,9 +846,9 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
                   </span>
                   <span style={{
                     fontSize: '0.78rem', fontWeight: 700, padding: '0.15rem 0.6rem', borderRadius: 999,
-                    background: doneCount === 10 ? EMERALD_SUBTLE : BLUE_SUBTLE,
-                    color: doneCount === 10 ? '#059669' : BLUE,
-                    border: `1px solid ${doneCount === 10 ? EMERALD_BORDER : BLUE_BORDER}`,
+                    background: doneCount === PRACTICALS.length ? EMERALD_SUBTLE : BLUE_SUBTLE,
+                    color: doneCount === PRACTICALS.length ? '#059669' : BLUE,
+                    border: `1px solid ${doneCount === PRACTICALS.length ? EMERALD_BORDER : BLUE_BORDER}`,
                   }}>
                     {doneCount} / {PRACTICALS.length} completed ({donePct}%)
                   </span>
@@ -948,7 +873,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
               }}>
                 <div style={{
                   width: `${donePct}%`, height: '100%', borderRadius: 999,
-                  background: doneCount === 10 ? EMERALD : `linear-gradient(90deg, ${BLUE}, #3B82F6)`,
+                  background: doneCount === PRACTICALS.length ? EMERALD : `linear-gradient(90deg, ${BLUE}, #3B82F6)`,
                   transition: 'width 260ms ease',
                 }} />
               </div>
@@ -993,13 +918,13 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
             {visiblePracticals.length === 0 ? (
               <Panel style={{ textAlign: 'center', padding: '2rem 1.25rem' }}>
                 <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#059669', marginBottom: '0.35rem' }}>
-                  All 10 Practicals Marked Complete!
+                  All {PRACTICALS.length} Practicals Marked Complete!
                 </div>
                 <p style={{ ...TEXT, margin: '0 0 0.85rem', fontSize: '0.92rem' }}>
-                  Switch back to &ldquo;All (10)&rdquo; to review any question or move down to the Final Checklist.
+                  Switch back to &ldquo;All ({PRACTICALS.length})&rdquo; to review any question or move down to the Final Checklist.
                 </p>
                 <button type="button" onClick={() => setFilterCat('all')} className="wlr-doc-cta">
-                  Show All 10 Practicals
+                  Show All {PRACTICALS.length} Practicals
                 </button>
               </Panel>
             ) : (
@@ -1216,7 +1141,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           >
             <Panel>
               <p style={{ ...TEXT, marginTop: 0, marginBottom: '0.9rem' }}>
-                Create an index table containing four columns: <strong>Serial number</strong>, <strong>Question number</strong>, <strong>Question name</strong>, and <strong>Page number</strong>. Click <em>Copy Table for Google Docs</em> above to paste this exact table straight into your document, then fill in page numbers after assembling Questions 1–10.
+                Create an index table containing four columns: <strong>Serial number</strong>, <strong>Question number</strong>, <strong>Question name</strong>, and <strong>Page number</strong>. Click <em>Copy Table for Google Docs</em> above to paste this exact table straight into your document, then fill in page numbers after assembling Questions 1–5.
               </p>
               <div style={{ overflowX: 'auto', border: '1px solid var(--color-border-default)', borderRadius: 10 }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560, fontSize: '0.93rem' }}>
@@ -1334,7 +1259,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                   <Bullet color="#10B981">Insert only the final rendered webpage output screen screenshot.</Bullet>
                   <Bullet color="#10B981">Crop tightly to the webpage viewport so the result is crisp and legible.</Bullet>
-                  <Bullet color="#10B981">For Question 9 (Media Queries), capture desktop, tablet, and mobile views.</Bullet>
+                  <Bullet color="#10B981">For Questions 3–5 (Flexbox, Grid &amp; Portfolio), capture desktop and mobile views if your layout adapts across screen sizes.</Bullet>
                 </ul>
               </Panel>
               <Panel style={{ borderTop: '4px solid #EF4444' }}>
@@ -1489,7 +1414,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
             storageKey="web-lab-cover-v1"
             defaultSubject="Web Application Development"
             defaultTitle="Web Development Lab Assignments"
-            titlePlaceholder="e.g., Web Development Lab Assignments (Practicals 1–10)"
+            titlePlaceholder="e.g., Web Development Lab Assignments (Practicals 1–5)"
             accentColor={BLUE}
           />
         </div>

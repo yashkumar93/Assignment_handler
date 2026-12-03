@@ -68,7 +68,7 @@ const HTML_CSS_ASSESSMENTS = [
     label: 'Web Dev Lab Report',
     status: 'active',
     statusLabel: 'Active',
-    description: '10 practical experiments for Web Application Development, plus a lab report cover page builder.',
+    description: '5 practical experiments for Web Application Development, plus a lab report cover page builder.',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M9 2v6L4 18a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3L15 8V2" />

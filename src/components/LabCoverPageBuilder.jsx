@@ -14,7 +14,7 @@ const COVER_TABLE_ROWS = [
 function buildCoverFields({
   defaultSubject = 'Web Application Development',
   defaultTitle = 'Web Development Lab Assignments',
-  titlePlaceholder = 'e.g., Web Development Lab Assignments (Practicals 1–10)',
+  titlePlaceholder = 'e.g., Web Development Lab Assignments (Practicals 1–5)',
 } = {}) {
   return [
     { k: 'school',  l: 'College / University / School',     p: 'School / Department Name', v: 'Geeta University · School of Computer Science & Engineering' },
@@ -200,7 +200,7 @@ export default function LabCoverPageBuilder({
   storageKey = 'web-lab-cover-v1',
   defaultSubject = 'Web Application Development',
   defaultTitle = 'Web Development Lab Assignments',
-  titlePlaceholder = 'e.g., Web Development Lab Assignments (Practicals 1–10)',
+  titlePlaceholder = 'e.g., Web Development Lab Assignments (Practicals 1–5)',
   accentColor = '#2563EB',
 }) {
   const fields = useMemo(
