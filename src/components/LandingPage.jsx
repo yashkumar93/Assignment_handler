@@ -90,6 +90,7 @@ export default function LandingPage({
               <FileText size={19} aria-hidden="true" />
               Cover Page Builder
             </button>
+            <a className="portal-cover-link" href="#student-chat">Student chat <ArrowRight size={17} /></a>
           </div>
           <picture className="portal-hero-photo">
             <source media="(max-width: 640px)" srcSet={workspaceSmall} />

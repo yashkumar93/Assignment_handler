@@ -587,3 +587,38 @@ REVOKE ALL ON FUNCTION public.save_student_profile(text, text, integer, text),
   public.change_student_password(text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.save_student_profile(text, text, integer, text),
   public.change_student_password(text, text, text) TO anon, authenticated;
+
+-- Student chat: one shared room, accessible through verified portal sessions.
+CREATE TABLE IF NOT EXISTS private.student_chat_messages (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  author_id bigint NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
+  request_id uuid NOT NULL,
+  body text NOT NULL CHECK (length(btrim(body)) BETWEEN 1 AND 1000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (author_id, request_id)
+);
+REVOKE ALL ON private.student_chat_messages FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.read_student_chat(p_session_token text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM private.require_valid_student_session(p_session_token);
+  RETURN (SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY m.id), '[]'::jsonb)
+    FROM (SELECT c.id, c.author_id, s.username, c.body, c.created_at
+      FROM private.student_chat_messages c JOIN public.students s ON s.id = c.author_id
+      ORDER BY c.id DESC LIMIT 100) m);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.post_student_chat(p_session_token text, p_body text, p_request_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  account_id bigint := private.require_valid_student_session(p_session_token);
+BEGIN
+  INSERT INTO private.student_chat_messages(author_id, body, request_id)
+  VALUES (account_id, btrim(p_body), p_request_id)
+  ON CONFLICT (author_id, request_id) DO NOTHING;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.read_student_chat(text), public.post_student_chat(text,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.read_student_chat(text), public.post_student_chat(text,text,uuid) TO anon, authenticated;

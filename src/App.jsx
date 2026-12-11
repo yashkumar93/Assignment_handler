@@ -7,6 +7,7 @@ import RubricSection from './components/RubricSection';
 import Footer from './components/Footer';
 import LandingPage from './components/LandingPage';
 import LoginPage from './components/LoginPage';
+import StudyChat from './components/StudyChat';
 import OnlineClipboardModal from './components/OnlineClipboardModal';
 import TrackAssessmentPage from './components/TrackAssessmentPage';
 import LabCoverPageBuilder from './components/LabCoverPageBuilder';
@@ -22,6 +23,7 @@ import {
 } from './lib/supabase';
 
 const ProfilePage = lazy(() => import('./components/ProfilePage'));
+const StudentChat = lazy(() => import('./components/StudentChat'));
 const GitHubGuide = lazy(() => import('./components/GitHubGuide'));
 const ScreenshotGuide = lazy(() => import('./components/ScreenshotGuide'));
 const GenAiSection = lazy(() => import('./components/GenAiSection'));
@@ -41,6 +43,7 @@ const pageLoading = <div className="wrap portal-page-intro" role="status"><p>Loa
 function resolveRouteFromHash(rawHash = '') {
   const hash = rawHash.replace(/^#/, '').toLowerCase().trim();
   if (hash === 'profile') return { view: 'profile' };
+  if (hash === 'student-chat') return { view: 'student-chat' };
   if (!hash) return { view: 'landing' };
   if (hash === 'github-guide') return { view: 'github-guide' };
   if (hash === 'pdf-guide') return { view: 'pdf-guide' };
@@ -380,6 +383,15 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
         />
+      ) : currentView === 'student-chat' ? (
+        <>
+          <Navbar onBackToHome={handleBackToLanding} onBackToAssignment={handleBackToLanding}
+            backLabel="Workspace" studentName={studentName} profileStudent={studentSession.student}
+            theme={theme} onToggleTheme={toggleTheme} />
+          <Suspense fallback={pageLoading}>
+            <StudentChat key={studentSession.token} session={studentSession} onExpired={handleLogout} />
+          </Suspense>
+        </>
       ) : currentView === 'profile' ? (
         <>
           <Navbar onBackToHome={handleBackToLanding} onBackToAssignment={handleBackToLanding}
@@ -720,6 +732,7 @@ export default function App() {
       )}
 
       {/* Global Realtime Online Clipboard Modal */}
+      {studentSession && currentView !== 'student-chat' && !showClipboardModal && <StudyChat key={studentSession.token} token={studentSession.token} />}
       {studentSession && (
         <OnlineClipboardModal
           isOpen={showClipboardModal}
