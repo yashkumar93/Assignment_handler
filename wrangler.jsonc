@@ -1,5 +1,6 @@
 {
   "name": "space",
+  "keep_vars": true,
   "main": "worker/chat.js",
   "compatibility_date": "2025-09-01",
   "build": {

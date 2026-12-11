@@ -9,6 +9,9 @@ async function roomAction(token, payload) {
     const response = await fetch('/api/room', { method: 'POST', headers: {
       Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
     }, body: JSON.stringify(payload) });
+    if (!response.headers.get('content-type')?.includes('application/json')) {
+      return { error: true, data: { message: 'The room API returned a non-JSON response (HTTP ' + response.status + '). Check the deployed Worker route.' } };
+    }
     return { data: await response.json(), status: response.status, error: !response.ok };
   } catch { return { error: true }; }
 }
@@ -34,7 +37,7 @@ export default function StudentChat({ session, onExpired }) {
         const { data, error, status } = await roomAction(session.token, { action: 'read' });
         if (!active) return;
         if (status === 401) return expired.current();
-        setReadError(error ? 'Could not load messages. Reconnecting…' : '');
+        setReadError(error ? data?.message || 'Could not load messages. Reconnecting…' : '');
         if (Array.isArray(data)) setRows(data);
       }
       if (active) timer = setTimeout(load, 3000);

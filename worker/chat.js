@@ -30,19 +30,31 @@ export default {
     } catch { return reply('Enter a question.', 400); }
     if (path === '/api/chat' && (!question || question.length > 1500)) return reply('Use 1 to 1,500 characters.', 400);
     try {
-      const auth = await fetch(new URL('/rest/v1/rpc/verify_student_session', env.VITE_SUPABASE_URL), {
-        method: 'POST', headers: { apikey: env.VITE_SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      let url = env.VITE_SUPABASE_URL || env.SUPABASE_URL;
+      let key = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY;
+      if ((!url || !key) && env.ASSETS) {
+        const config = await env.ASSETS.fetch(new URL('/portal-auth.json', request.url).href);
+        if (config.ok && config.headers.get('Content-Type')?.includes('json')) {
+          ({ url, key } = await config.json());
+        }
+      }
+      if (!url || !key) return reply('The Worker is missing its Supabase project URL or public key.', 503);
+      const auth = await fetch(new URL('/rest/v1/rpc/verify_student_session', url.trim()), {
+        method: 'POST', headers: { apikey: key.trim(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_session_token: token.slice(7) }),
       });
-      if (!auth.ok) return reply('Session verification is unavailable.', 503);
+      if (!auth.ok) return reply('Supabase session verification returned HTTP ' + auth.status + '. Check the Worker project URL, public key and verify_student_session function.', 503);
       const session = await auth.json();
       if (!session.valid || !session.student?.id) return reply('Please sign in again.', 401);
       if (path === '/api/room') {
+        if (!env.ROOM) return reply('The Worker is missing the ROOM Durable Object binding.', 503);
         const room = env.ROOM.get(env.ROOM.idFromName('workspace'));
-        return room.fetch(new Request('https://room.internal/', { method: 'POST',
+        return await room.fetch(new Request('https://room.internal/', { method: 'POST',
           body: JSON.stringify({ ...payload, student: { id: session.student.id, username: session.student.username } }) }));
       }
       if (env.LOCAL_AI_ERROR) return reply(env.LOCAL_AI_ERROR, 503);
+      if (!env.AI) return reply('The Worker is missing its Workers AI binding named AI.', 503);
+      if (!env.CHAT_LIMIT) return reply('The Worker is missing its CHAT_LIMIT rate-limit binding.', 503);
       if (!(await env.CHAT_LIMIT.limit({ key: String(session.student.id) })).success) return reply('Please wait a minute before asking another question.', 429);
       const run = async (system, content, max_tokens) => {
         const result = await env.AI.run(model, { temperature: 0, max_tokens, messages: [
