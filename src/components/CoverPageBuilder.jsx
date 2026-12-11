@@ -13,14 +13,35 @@ const SEMESTERS = [
   '5th Semester', '6th Semester', '7th Semester', '8th Semester',
 ];
 
+const COURSE_NAMES = [
+  'Frontend Development',
+  'Frontend Development Lab',
+  'Database Management Systems',
+  'Database Management Systems Lab',
+  'Foundations of Data Structures & Algorithms using C++',
+  'Foundations of Data Structures & Algorithms using C++ Laboratory',
+  'Numerical Ability',
+  'Communicative English Advanced',
+  'Building LLM Applications',
+  'Building LLM Applications Lab',
+  'Environmental Science',
+];
+
+const INSTRUCTOR_NAMES = [
+  'Mr. Yash Kumar',
+  'Mr. Inderjit Kumar',
+  'Mr. Skund Agarwal',
+  'Mr. Rishabh Shukla',
+];
+
 const defaultFields = {
   studentName: '',
   rollNumber: '',
   course: 'Btech CSE AI',
-  subject: '',
+  subject: 'Frontend Development',
   assignmentTitle: '',
   semester: '1st Semester',
-  facultyName: 'Yash Kumar',
+  facultyName: 'Mr. Yash Kumar',
   submissionDate: new Date().toISOString().split('T')[0],
   department: 'School of Computer Science and Engineering',
   totalMarks: '15',
@@ -29,8 +50,8 @@ const defaultFields = {
 
 const getDefaultSubject = (track) => {
   return track === 'genai'
-    ? 'Introduction to Generative AI, Principles of Artificial Intelligence'
-    : 'Web Application Development';
+    ? 'Building LLM Applications'
+    : 'Frontend Development';
 };
 
 /* Preload Poppins font weights into the document so html2canvas can use them */
@@ -587,7 +608,7 @@ export default function CoverPageBuilder({ studentName, track = 'html-css', asse
 
       {/* ── STEP 1: FORM ───────────────────────────────── */}
       {step === 1 && (
-        <div className="cpb-card cpb-form-card">
+        <div className="cpb-card cpb-form-card motion-reveal">
           <div className="cpb-form-grid">
             <div className="cpb-field cpb-field-full">
               <label className="cpb-label">Assignment Title <span className="cpb-required">*</span></label>
@@ -595,7 +616,9 @@ export default function CoverPageBuilder({ studentName, track = 'html-css', asse
             </div>
             <div className="cpb-field">
               <label className="cpb-label">Subject / Course Name <span className="cpb-required">*</span></label>
-              <input type="text" className="cpb-input" placeholder="e.g. Web Development" value={fields.subject} onChange={(e) => handleFieldChange('subject', e.target.value)} />
+              <select className="cpb-input cpb-select" value={fields.subject} onChange={(e) => handleFieldChange('subject', e.target.value)}>
+                {COURSE_NAMES.map((courseName) => <option key={courseName} value={courseName}>{courseName}</option>)}
+              </select>
             </div>
             <div className="cpb-field">
               <label className="cpb-label">Course / Program <span className="cpb-required">*</span></label>
@@ -617,7 +640,9 @@ export default function CoverPageBuilder({ studentName, track = 'html-css', asse
             </div>
             <div className="cpb-field">
               <label className="cpb-label">Faculty / Submitted To <span className="cpb-required">*</span></label>
-              <input type="text" className="cpb-input" placeholder="e.g. Dr. Yash Kumar" value={fields.facultyName} onChange={(e) => handleFieldChange('facultyName', e.target.value)} />
+              <select className="cpb-input cpb-select" value={fields.facultyName} onChange={(e) => handleFieldChange('facultyName', e.target.value)}>
+                {INSTRUCTOR_NAMES.map((instructorName) => <option key={instructorName} value={instructorName}>{instructorName}</option>)}
+              </select>
             </div>
             <div className="cpb-field">
               <label className="cpb-label">Date of Submission</label>
@@ -675,7 +700,7 @@ export default function CoverPageBuilder({ studentName, track = 'html-css', asse
 
       {/* ── STEP 2: PREVIEW + UPLOAD ────────────────────── */}
       {step === 2 && (
-        <div className="cpb-step2-layout">
+        <div className="cpb-step2-layout motion-reveal">
 
           {/* Left: Live preview */}
           <div className="cpb-preview-panel">

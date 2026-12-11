@@ -1,176 +1,118 @@
-import React, { useState, useEffect } from 'react';
-import SkipperCanvas from './SkipperCanvas';
-import BrandLogo from './BrandLogo';
-import OnlineClipboardModal from './OnlineClipboardModal';
-import { isSupabaseConfigured, fetchDbLinks, subscribeToClassLinks, subscribeToClipboardBroadcast } from '../lib/supabase';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Braces, FileText, PanelsTopLeft } from 'lucide-react';
+import Navbar from './Navbar';
+import workspace from '../../assets/workspace.webp';
+import workspaceSmall from '../../assets/workspace-640.webp';
+import {
+  fetchDbLinks,
+  isStudentAuthError,
+  isSupabaseConfigured,
+  subscribeToClipboardBroadcast,
+} from '../lib/supabase';
 
-export default function LandingPage({ onSelectTrack, studentName, onOpenNameModal, onOpenClipboard }) {
-  const [showClipboard, setShowClipboard] = useState(false);
-  const [itemCount, setItemCount] = useState(0);
+const COURSES = [
+  { id: 'btn-html-css-track', track: 'assignment', label: 'Frontend Development', icon: PanelsTopLeft },
+  { id: 'btn-genai-track', track: 'genai', label: 'LLM Applications', icon: Braces },
+];
+
+export default function LandingPage({
+  onSelectTrack,
+  onOpenCoverPageBuilder,
+  onOpenClipboard,
+  studentName,
+  sessionToken,
+  profileStudent,
+  onSessionExpired,
+  theme,
+  onToggleTheme,
+}) {
+  const [clipboardCount, setClipboardCount] = useState(0);
   const [hasNewDrop, setHasNewDrop] = useState(false);
 
-  const handleOpenClipboard = () => {
-    setHasNewDrop(false);
-    if (onOpenClipboard) {
-      onOpenClipboard();
-    } else {
-      setShowClipboard(true);
-    }
-  };
-
-  // Sync count of clipboard items in real-time
   useEffect(() => {
-    let isMounted = true;
-
-    async function loadCount() {
-      if (isSupabaseConfigured) {
-        const { data } = await fetchDbLinks();
-        if (isMounted && data) {
-          setItemCount(data.length);
-        }
-      }
+    if (!isSupabaseConfigured || !sessionToken) {
+      setClipboardCount(0);
+      return;
     }
-    loadCount();
+    let active = true;
+    let noticeTimer;
+    let requestId = 0;
 
-    const unsubscribeDb = subscribeToClassLinks((payload) => {
-      if (!isMounted) return;
-      if (payload.eventType === 'INSERT') {
-        setItemCount((prev) => prev + 1);
-        setHasNewDrop(true);
-        setTimeout(() => setHasNewDrop(false), 4000);
-      } else if (payload.eventType === 'DELETE') {
-        setItemCount((prev) => Math.max(0, prev - 1));
+    async function refreshCount() {
+      const request = ++requestId;
+      const { data, error } = await fetchDbLinks(sessionToken);
+      if (!active || request !== requestId) return;
+      if (isStudentAuthError(error)) {
+        onSessionExpired?.();
+        return;
       }
-    });
+      if (data) setClipboardCount(data.length);
+    }
 
-    const unsubscribeBroadcast = subscribeToClipboardBroadcast(() => {
-      if (!isMounted) return;
-      setItemCount((prev) => prev + 1);
-      setHasNewDrop(true);
-      setTimeout(() => setHasNewDrop(false), 4000);
-    });
+    function handleNewDrop(payload) {
+      if (payload?.action === 'insert') {
+        setHasNewDrop(true);
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => setHasNewDrop(false), 4000);
+      }
+      void refreshCount();
+    }
 
+    void refreshCount();
+    const unsubscribeBroadcast = subscribeToClipboardBroadcast(handleNewDrop);
     return () => {
-      isMounted = false;
-      unsubscribeDb();
+      active = false;
+      clearTimeout(noticeTimer);
       unsubscribeBroadcast();
     };
-  }, []);
+  }, [sessionToken]);
 
   return (
-    <div className="landing-wrapper">
-      {/* Skipper Animated Walking Crowd Canvas Background */}
-      <SkipperCanvas className="skipper-canvas" />
-
-      {/* Ambient background glow */}
-      <div className="landing-glow" aria-hidden="true" />
-
-      {/* Top Header Navbar */}
-      <header className="landing-header">
-        <div className="nav-brand">
-          <BrandLogo size={26} />
-          <span>Assignment Portal</span>
-          {studentName ? (
-            <button
-              type="button"
-              className="pill"
-              onClick={onOpenNameModal}
-              title="Click to switch student"
-              style={{
-                fontSize: '0.75rem',
-                padding: '2px 8px',
-                marginInlineStart: '0.5rem',
-                cursor: onOpenNameModal ? 'pointer' : 'default',
-                background: 'transparent',
-                border: '1px solid var(--color-border-subtle)',
-                color: 'inherit'
-              }}
-            >
-              {studentName}
+    <>
+      <Navbar
+        studentName={studentName}
+        profileStudent={profileStudent}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
+        clipboardCount={clipboardCount}
+        hasNewDrop={hasNewDrop}
+        onOpenClipboard={() => {
+          setHasNewDrop(false);
+          onOpenClipboard();
+        }}
+      />
+      <main className="wrap portal-home" tabIndex={-1}>
+        <section className="portal-hero" aria-labelledby="workspace-heading">
+          <div className="portal-hero-copy motion-reveal">
+            <h1 id="workspace-heading">{studentName ? `Welcome, ${studentName}.` : 'Assignment workspace.'}</h1>
+            <p>Find your coursework, prepare a cover page, and get your submission ready.</p>
+            <button type="button" className="portal-cover-link" id="btn-cover-page-builder" onClick={onOpenCoverPageBuilder}>
+              <FileText size={19} aria-hidden="true" />
+              Cover Page Builder
             </button>
-          ) : (
-            onOpenNameModal && (
-              <button
-                type="button"
-                className="pill"
-                onClick={onOpenNameModal}
-                title="Personalize with your name"
-                style={{
-                  fontSize: '0.75rem',
-                  padding: '2px 8px',
-                  marginInlineStart: '0.5rem',
-                  cursor: 'pointer',
-                  background: 'rgba(59, 130, 246, 0.08)',
-                  borderColor: 'rgba(59, 130, 246, 0.25)',
-                  color: '#2563EB'
-                }}
-              >
-                Set Name
+          </div>
+          <picture className="portal-hero-photo">
+            <source media="(max-width: 640px)" srcSet={workspaceSmall} />
+            <img src={workspace} alt="" width="1264" height="848" fetchPriority="high" />
+          </picture>
+        </section>
+
+        <section className="portal-course-section" aria-labelledby="courses-heading">
+          <h2 id="courses-heading">Course tracks</h2>
+          <div className="portal-courses">
+            {COURSES.map(({ id, track, label, icon: Icon }) => (
+              <button type="button" key={id} id={id} className="portal-course" onClick={() => onSelectTrack(track)}>
+                <span className="portal-course-icon"><Icon size={23} aria-hidden="true" /></span>
+                <span className="portal-course-label">
+                  <strong>{label}</strong>
+                  <span>Theory and lab assessments</span>
+                </span>
+                <ArrowRight className="portal-course-arrow" size={20} aria-hidden="true" />
               </button>
-            )
-          )}
-        </div>
-
-        {/* Upper Right Navbar Action: Online Clipboard */}
-        <div className="landing-header-actions">
-          <button
-            type="button"
-            className={`landing-clipboard-nav-btn ${hasNewDrop ? 'has-new-drop' : ''}`}
-            onClick={handleOpenClipboard}
-            title="Open Live Online Clipboard"
-            aria-label="Open Online Clipboard"
-            id="btn-online-clipboard"
-          >
-            <span className="landing-clipboard-nav-label">Live Clipboard</span>
-
-            {itemCount > 0 && (
-              <span className="landing-clipboard-nav-badge">
-                {itemCount}
-              </span>
-            )}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Track Selection */}
-      <main className="landing-buttons-wrapper">
-        <div className="landing-buttons-group">
-          {/* Button 1: HTML & CSS */}
-          <button
-            type="button"
-            className="landing-track-btn landing-track-btn-primary"
-            onClick={() => onSelectTrack('assignment')}
-            id="btn-html-css-track"
-          >
-            <span className="track-btn-text">HTML & CSS</span>
-          </button>
-
-          {/* Button 2: Generative AI */}
-          <button
-            type="button"
-            className="landing-track-btn landing-track-btn-secondary"
-            onClick={() => onSelectTrack('genai')}
-            id="btn-genai-track"
-          >
-            <span className="track-btn-text">Generative AI</span>
-            <span className="track-btn-badge" style={{ background: 'rgba(139, 92, 246, 0.15)', color: '#8B5CF6', borderColor: 'rgba(139, 92, 246, 0.3)' }}>Active</span>
-          </button>
-        </div>
+            ))}
+          </div>
+        </section>
       </main>
-
-      {/* Footer */}
-      <footer className="landing-footer">
-
-      </footer>
-
-      {/* Realtime Online Clipboard Modal (Fallback if not handled globally) */}
-      {!onOpenClipboard && (
-        <OnlineClipboardModal
-          isOpen={showClipboard}
-          onClose={() => setShowClipboard(false)}
-          studentName={studentName}
-        />
-      )}
-    </div>
+    </>
   );
 }

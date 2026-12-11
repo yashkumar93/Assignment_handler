@@ -56,250 +56,388 @@ export function mapLinkToRow(link) {
   };
 }
 
+const CLASS_LINKS_SYNC_CHANNEL = 'niat_class_links_sync';
+const syncListeners = new Set();
+let syncChannel = null;
+let isSyncSubscribed = false;
+
+function createAuthRequiredError(message = 'Authentication required.') {
+  const err = new Error(message);
+  err.code = '42501';
+  return err;
+}
+
 /**
- * Fetch all class links from Supabase
+ * Check whether a Supabase error came from an invalid or expired student session
  */
-export async function fetchDbLinks() {
+export function isStudentAuthError(error) {
+  if (!error) return false;
+  return error.code === '42501' || /authentication required/i.test(error.message || '');
+}
+
+export async function callSessionRpc(rpcName, args, sessionToken = readStoredStudentSession()?.token) {
   if (!supabase) return { data: null, error: new Error('Supabase not configured') };
 
-  try {
-    const { data, error } = await supabase
-      .from('class_links')
-      .select('*')
-      .order('pinned', { ascending: false })
-      .order('created_at', { ascending: false });
+  const token = typeof sessionToken === 'string' ? sessionToken.trim() : '';
+  if (!token) {
+    return { data: null, error: createAuthRequiredError() };
+  }
 
+  try {
+    const { data, error } = await supabase.rpc(rpcName, {
+      p_session_token: token,
+      ...args,
+    });
     if (error) throw error;
-    return { data: (data || []).map(mapRowToLink), error: null };
+    return { data, error: null };
   } catch (err) {
-    console.error('Supabase fetch error:', err);
     return { data: null, error: err };
   }
 }
 
 /**
- * Insert a single link
+ * Fetch all class links from Supabase using an authenticated student session
  */
-export async function insertDbLink(link) {
-  if (!supabase) return { data: null, error: new Error('Supabase not configured') };
-
-  try {
-    const row = mapLinkToRow(link);
-    const { data, error } = await supabase
-      .from('class_links')
-      .insert([row])
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { data: mapRowToLink(data), error: null };
-  } catch (err) {
-    console.error('Supabase insert error:', err);
-    return { data: null, error: err };
+export async function fetchDbLinks(sessionToken) {
+  const { data, error } = await callSessionRpc('get_class_links', {}, sessionToken);
+  if (error) {
+    console.error('Supabase fetch error:', error);
+    return { data: null, error };
   }
+  return { data: (Array.isArray(data) ? data : []).map(mapRowToLink), error: null };
 }
 
 /**
- * Bulk insert multiple links
+ * Insert a single link using an authenticated student session
  */
-export async function insertDbLinksBulk(links) {
-  if (!supabase) return { data: null, error: new Error('Supabase not configured') };
-
-  try {
-    const rows = links.map(mapLinkToRow);
-    const { data, error } = await supabase
-      .from('class_links')
-      .insert(rows)
-      .select();
-
-    if (error) throw error;
-    return { data: (data || []).map(mapRowToLink), error: null };
-  } catch (err) {
-    console.error('Supabase bulk insert error:', err);
-    return { data: null, error: err };
+export async function insertDbLink(link, sessionToken) {
+  const row = mapLinkToRow(link);
+  const { data, error } = await callSessionRpc('create_class_link', { p_link: row }, sessionToken);
+  if (error) {
+    console.error('Supabase insert error:', error);
+    return { data: null, error };
   }
+  return { data: data ? mapRowToLink(data) : null, error: null };
 }
 
 /**
- * Update a link (e.g. pinned state)
+ * Bulk insert multiple links using an authenticated student session
  */
-export async function updateDbLink(id, updates) {
-  if (!supabase) return { data: null, error: new Error('Supabase not configured') };
-
-  try {
-    const dbUpdates = {};
-    if ('pinned' in updates) dbUpdates.pinned = Boolean(updates.pinned);
-    if ('title' in updates) dbUpdates.title = updates.title;
-    if ('url' in updates) dbUpdates.url = updates.url;
-    if ('description' in updates) dbUpdates.description = updates.description;
-    if ('tag' in updates) dbUpdates.tag = updates.tag;
-    if ('category' in updates) dbUpdates.category = updates.category;
-
-    const { data, error } = await supabase
-      .from('class_links')
-      .update(dbUpdates)
-      .eq('id', String(id))
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { data: mapRowToLink(data), error: null };
-  } catch (err) {
-    console.error('Supabase update error:', err);
-    return { data: null, error: err };
+export async function insertDbLinksBulk(links, sessionToken) {
+  const rows = links.map(mapLinkToRow);
+  const { data, error } = await callSessionRpc('create_class_links_bulk', { p_links: rows }, sessionToken);
+  if (error) {
+    console.error('Supabase bulk insert error:', error);
+    return { data: null, error };
   }
+  return { data: (Array.isArray(data) ? data : []).map(mapRowToLink), error: null };
 }
 
 /**
- * Delete a link by ID
+ * Update a link (e.g. pinned state) using an authenticated student session
  */
-export async function deleteDbLink(id) {
-  if (!supabase) return { error: new Error('Supabase not configured') };
+export async function updateDbLink(id, updates, sessionToken) {
+  const dbUpdates = {};
+  if ('pinned' in updates) dbUpdates.pinned = Boolean(updates.pinned);
+  if ('title' in updates) dbUpdates.title = updates.title;
+  if ('url' in updates) dbUpdates.url = updates.url;
+  if ('description' in updates) dbUpdates.description = updates.description;
+  if ('tag' in updates) dbUpdates.tag = updates.tag;
+  if ('category' in updates) dbUpdates.category = updates.category;
 
-  try {
-    const { error } = await supabase
-      .from('class_links')
-      .delete()
-      .eq('id', String(id));
-
-    if (error) throw error;
-    return { error: null };
-  } catch (err) {
-    console.error('Supabase delete error:', err);
-    return { error: err };
+  const { data, error } = await callSessionRpc(
+    'update_class_link',
+    { p_id: String(id), p_updates: dbUpdates },
+    sessionToken
+  );
+  if (error) {
+    console.error('Supabase update error:', error);
+    return { data: null, error };
   }
+  return { data: data ? mapRowToLink(data) : null, error: null };
 }
 
 /**
- * Delete all links
+ * Delete a link by ID using an authenticated student session
  */
-export async function clearAllDbLinks() {
-  if (!supabase) return { error: new Error('Supabase not configured') };
-
-  try {
-    const { error } = await supabase
-      .from('class_links')
-      .delete()
-      .neq('id', '___non_existent_id___');
-
-    if (error) throw error;
-    return { error: null };
-  } catch (err) {
-    console.error('Supabase clear all error:', err);
-    return { error: err };
+export async function deleteDbLink(id, sessionToken) {
+  const { error } = await callSessionRpc('delete_class_link', { p_id: String(id) }, sessionToken);
+  if (error) {
+    console.error('Supabase delete error:', error);
+    return { error };
   }
+  return { error: null };
 }
 
 /**
- * Subscribe to realtime changes on class_links table
- * Uses unique channel ID per listener to prevent "cannot add postgres_changes callbacks after subscribe()" error
+ * Delete all links using an authenticated student session
  */
-export function subscribeToClassLinks(onPayload) {
-  if (!supabase) return () => {};
+export async function clearAllDbLinks(sessionToken) {
+  const { error } = await callSessionRpc('clear_class_links', {}, sessionToken);
+  if (error) {
+    console.error('Supabase clear all error:', error);
+    return { error };
+  }
+  return { error: null };
+}
 
-  try {
-    const channelTopic = `class_links_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const channel = supabase
-      .channel(channelTopic)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'class_links' },
-        (payload) => {
-          if (typeof onPayload === 'function') {
-            try {
-              onPayload(payload);
-            } catch (err) {
-              console.warn('Realtime payload handling error:', err);
-            }
-          }
-        }
-      )
-      .subscribe();
+/**
+ * Retained for compatibility; direct table streaming is disabled once class_links is gated behind student sessions.
+ */
+export function subscribeToClassLinks() {
+  return () => {};
+}
 
-    return () => {
+function notifySyncStatus(subscribed) {
+  isSyncSubscribed = subscribed;
+  for (const listener of syncListeners) {
+    if (typeof listener.onStatus === 'function') {
       try {
-        supabase.removeChannel(channel);
+        listener.onStatus(subscribed);
       } catch (err) {
-        // Safe channel cleanup
+        console.warn('Sync status callback error:', err);
       }
-    };
-  } catch (err) {
-    console.warn('Realtime subscription error:', err);
-    return () => {};
+    }
   }
 }
 
-/**
- * Subscribe to direct realtime broadcast drops for the Online Clipboard
- */
-export function subscribeToClipboardBroadcast(onMessage) {
-  if (!supabase) return () => {};
+function ensureSyncChannel() {
+  if (!supabase) return null;
+  if (syncChannel) return syncChannel;
 
-  try {
-    const channelTopic = `clipboard_drop_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const channel = supabase
-      .channel(channelTopic)
-      .on('broadcast', { event: 'clipboard_drop' }, (payload) => {
-        if (typeof onMessage === 'function') {
+  syncChannel = supabase
+    .channel(CLASS_LINKS_SYNC_CHANNEL, {
+      config: { broadcast: { self: true } },
+    })
+    .on('broadcast', { event: 'clipboard_sync' }, ({ payload }) => {
+      for (const listener of syncListeners) {
+        if (typeof listener.onMessage === 'function') {
           try {
-            onMessage(payload.payload);
+            listener.onMessage(payload || { action: 'refresh' });
           } catch (err) {
             console.warn('Broadcast message handling error:', err);
           }
         }
-      })
-      .subscribe();
+      }
+    })
+    .subscribe((status) => {
+      notifySyncStatus(status === 'SUBSCRIBED');
+    });
+
+  return syncChannel;
+}
+
+/**
+ * Subscribe to lightweight sync notifications for the Online Clipboard (carries no link data).
+ */
+export function subscribeToClipboardBroadcast(onMessage, onStatus) {
+  if (!supabase) return () => {};
+
+  const listener = { onMessage, onStatus };
+  try {
+    syncListeners.add(listener);
+    ensureSyncChannel();
+    if (isSyncSubscribed && typeof onStatus === 'function') {
+      onStatus(true);
+    }
 
     return () => {
-      try {
-        supabase.removeChannel(channel);
-      } catch (err) {
-        // Safe channel cleanup
+      syncListeners.delete(listener);
+      if (syncListeners.size === 0 && syncChannel) {
+        const channelToRemove = syncChannel;
+        syncChannel = null;
+        isSyncSubscribed = false;
+        try {
+          supabase.removeChannel(channelToRemove);
+        } catch (err) {
+          // Safe channel cleanup
+        }
       }
     };
   } catch (err) {
     console.warn('Broadcast subscription error:', err);
+    syncListeners.delete(listener);
     return () => {};
   }
 }
 
 /**
- * Broadcast an instant clipboard drop to all active browsers
+ * Broadcast an invalidation signal so signed-in peers re-fetch via their authenticated session.
  */
-export async function broadcastClipboardDrop(item) {
-  if (!supabase) return;
+export async function broadcastClipboardDrop(
+  action = 'refresh',
+  sessionToken = readStoredStudentSession()?.token
+) {
+  const token = typeof sessionToken === 'string' ? sessionToken.trim() : '';
+  if (!supabase || !token) return;
+
+  const payload = { action: typeof action === 'string' ? action : 'refresh', ts: Date.now() };
   try {
-    const channelTopic = `clipboard_drop_send_${Date.now()}`;
-    const channel = supabase.channel(channelTopic);
-    channel.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        try {
-          await channel.send({
-            type: 'broadcast',
-            event: 'clipboard_drop',
-            payload: item,
-          });
-        } finally {
-          supabase.removeChannel(channel);
-        }
-      }
-    });
+    if (syncChannel && isSyncSubscribed) {
+      await syncChannel.send({
+        type: 'broadcast',
+        event: 'clipboard_sync',
+        payload,
+      });
+      return;
+    }
+
+    const tempChannel = supabase.channel(`${CLASS_LINKS_SYNC_CHANNEL}_tx_${Date.now()}`);
+    await tempChannel.httpSend('clipboard_sync', payload);
+    try {
+      supabase.removeChannel(tempChannel);
+    } catch (err) {
+      // Safe channel cleanup
+    }
   } catch (err) {
     console.warn('Broadcast send error:', err);
   }
 }
 
-/**
- * Fetch remote 4-digit passcode from Supabase if stored
- * Defaults to local configuration to avoid 404 queries on missing tables
- */
-export async function fetchRemotePasscode() {
-  return null;
+/* ==============================================================================
+   STUDENT AUTHENTICATION (Supabase-backed username + password + session token)
+   ============================================================================== */
+
+export const STUDENT_SESSION_STORAGE_KEY = 'niat_student_session_v1';
+
+export const SESSION_IDLE_MS = 30 * 60 * 1000;
+
+function sessionDeadline(serverExpiry) {
+  return new Date(Math.min(Date.parse(serverExpiry) || 0, Date.now() + SESSION_IDLE_MS)).toISOString();
+}
+
+export async function recordStudentActivity(token, activityTime) {
+  return supabase.rpc('record_student_activity', {
+    p_session_token: token,
+    p_active_at: new Date(activityTime).toISOString(),
+  });
+}
+
+export function readStoredStudentSession() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(STUDENT_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.token || !parsed?.student?.username) return null;
+    if (Date.parse(parsed.expiresAt) <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredStudentSession(session) {
+  if (typeof window === 'undefined' || !session) return;
+  try {
+    localStorage.setItem(STUDENT_SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+export function clearStoredStudentSession() {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(STUDENT_SESSION_STORAGE_KEY);
+    localStorage.removeItem('niat_student_name');
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 /**
- * Update remote 4-digit passcode in Supabase
+ * Authenticate student via Supabase RPC (bcrypt-verified server-side)
  */
-export async function updateRemotePasscode(newCode) {
-  return false;
+export async function loginStudent(username, password) {
+  if (!supabase) {
+    return {
+      data: null,
+      error: new Error('Supabase is not configured. Check your environment variables.'),
+    };
+  }
+
+  const trimmedUsername = (username || '').trim();
+  const rawPassword = password || '';
+
+  if (!trimmedUsername || !rawPassword) {
+    return {
+      data: null,
+      error: new Error('Please enter both your username and password.'),
+    };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('login_student', {
+      p_username: trimmedUsername,
+      p_password: rawPassword,
+    });
+
+    if (error) throw error;
+
+    if (!data?.authenticated || !data?.session_token || !data?.student?.username) {
+      return {
+        data: null,
+        error: new Error(data?.error || 'Invalid username or password.'),
+      };
+    }
+
+    const session = {
+      token: data.session_token,
+      student: data.student,
+      expiresAt: sessionDeadline(data.expires_at),
+    };
+    saveStoredStudentSession(session);
+    return { data: session, error: null };
+  } catch (err) {
+    console.error('Student login error:', err);
+    return {
+      data: null,
+      error: new Error(err?.message || 'Unable to sign in right now. Please try again.'),
+    };
+  }
+}
+
+/**
+ * Validate persisted session token against Supabase
+ */
+export async function verifyStudentSession(sessionToken) {
+  if (!supabase || !sessionToken) {
+    return { valid: false, student: null };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('verify_student_session', {
+      p_session_token: sessionToken,
+    });
+
+    if (error || !data?.valid || !data?.student?.username) {
+      return { valid: false, student: null };
+    }
+
+    return {
+      valid: true,
+      student: data.student,
+      expiresAt: sessionDeadline(data.expires_at),
+    };
+  } catch (err) {
+    console.error('Session verification error:', err);
+    return { valid: false, student: null };
+  }
+}
+
+/**
+ * Revoke active session in Supabase and clear local storage
+ */
+export async function logoutStudent(sessionToken) {
+  clearStoredStudentSession();
+  if (!supabase || !sessionToken) return;
+
+  try {
+    await supabase.rpc('logout_student', {
+      p_session_token: sessionToken,
+    });
+  } catch (err) {
+    console.warn('Logout revoke warning:', err);
+  }
 }

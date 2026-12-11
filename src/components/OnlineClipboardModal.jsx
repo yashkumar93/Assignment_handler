@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   ExternalLink,
   Copy,
@@ -10,18 +10,16 @@ import {
   FileText,
   Pin,
   X,
-  Lock,
-  Unlock,
   Radio,
   Send,
   RefreshCw,
   Zap,
   Terminal,
   MessageSquare,
-  KeyRound,
-  ShieldCheck,
-  ArrowRight,
   Code2,
+  ClipboardList,
+  SearchX,
+  WifiOff,
 } from 'lucide-react';
 import {
   isSupabaseConfigured,
@@ -30,40 +28,37 @@ import {
   updateDbLink,
   deleteDbLink,
   clearAllDbLinks,
-  subscribeToClassLinks,
   subscribeToClipboardBroadcast,
   broadcastClipboardDrop,
-  fetchRemotePasscode,
+  isStudentAuthError,
 } from '../lib/supabase';
 import {
   detectLinkCategory,
   deriveTitleFromUrl,
-  DEFAULT_ADMIN_CODE,
-  ADMIN_AUTH_KEY,
-  verifyAdminCode,
 } from '../data/classLinks';
 
-export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
+const FILTERS = [
+  ['all', 'All'], ['code', 'Code'], ['link', 'Links'], ['prompt', 'Prompts'], ['text', 'Notes'],
+];
+
+function getClipboardType(item) {
+  const tag = item.tag?.toLowerCase() || '';
+  if (item.category === 'code' || tag.includes('code')) return 'code';
+  if (item.category === 'prompt' || tag.includes('prompt')) return 'prompt';
+  if (['link', 'web', 'github', 'figma', 'google'].includes(item.category) || /^https?:\/\//i.test(item.url)) return 'link';
+  return 'text';
+}
+
+export default function OnlineClipboardModal({ isOpen, onClose, studentName, canManageLinks, sessionToken, onSessionExpired }) {
   const [items, setItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [feedError, setFeedError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isRealtimeActive, setIsRealtimeActive] = useState(isSupabaseConfigured);
-  const [isAdmin, setIsAdmin] = useState(() => {
-    try {
-      return localStorage.getItem(ADMIN_AUTH_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const [showAdminLogin, setShowAdminLogin] = useState(false);
-  const [adminPinInput, setAdminPinInput] = useState('');
-  const [adminPinError, setAdminPinError] = useState('');
-  const [remotePasscode, setRemotePasscode] = useState(null);
-
   // Search and filter
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'code' | 'link' | 'prompt' | 'text'
-  const [copiedId, setCopiedId] = useState(null);
+  const [copyFeedback, setCopyFeedback] = useState(null);
 
   // Admin paste form state
   const [dropContent, setDropContent] = useState('');
@@ -74,109 +69,100 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
   const [postSuccess, setPostSuccess] = useState(false);
 
   const textareaRef = useRef(null);
+  const dialogRef = useRef(null);
+  const searchRef = useRef(null);
+  const closeButtonRef = useRef(null);
+  const copyTimerRef = useRef(null);
+  const copyAttemptRef = useRef(0);
 
-  // Fetch initial links and sync with remote passcode
+  // Fetch the classroom feed
   useEffect(() => {
     let isMounted = true;
 
-    async function loadData() {
-      setIsLoading(true);
-      if (isSupabaseConfigured) {
-        const { data } = await fetchDbLinks();
-        if (isMounted && data) {
-          setItems(data);
-        }
-        const remoteCode = await fetchRemotePasscode();
-        if (isMounted && remoteCode) {
-          setRemotePasscode(remoteCode);
-        }
+    if (!sessionToken) {
+      setItems([]);
+      setFeedError(false);
+      setIsRealtimeActive(false);
+      setIsLoading(false);
+      return;
+    }
+
+    async function loadData(silent = false) {
+      if (!silent) {
+        setIsLoading(true);
+        setFeedError(false);
       }
-      if (isMounted) setIsLoading(false);
+      if (isSupabaseConfigured) {
+        const { data, error } = await fetchDbLinks(sessionToken);
+        if (!isMounted) return;
+        if (isStudentAuthError(error)) {
+          onSessionExpired?.();
+          return;
+        }
+        if (data) setItems(data);
+        setFeedError(Boolean(error));
+        setIsLoading(false);
+      } else if (isMounted) {
+        setIsLoading(false);
+      }
     }
 
     loadData();
 
-    // Subscribe to Supabase Postgres Changes
-    const unsubscribeDb = subscribeToClassLinks((payload) => {
-      if (!isMounted) return;
-      setIsRealtimeActive(true);
-
-      if (payload.eventType === 'INSERT' && payload.new) {
-        const mapped = {
-          id: String(payload.new.id),
-          title: payload.new.title || 'Resource Link',
-          url: payload.new.url,
-          description: payload.new.description || '',
-          tag: payload.new.tag || 'Live Resource',
-          category: payload.new.category || 'web',
-          pinned: Boolean(payload.new.pinned),
-          addedAt: payload.new.added_at || 'Just now',
-          createdAt: payload.new.created_at || null,
-        };
-        setItems((prev) => {
-          if (prev.some((x) => x.id === mapped.id)) return prev;
-          return [mapped, ...prev];
-        });
-      } else if (payload.eventType === 'UPDATE' && payload.new) {
-        setItems((prev) =>
-          prev.map((item) =>
-            item.id === String(payload.new.id)
-              ? {
-                  ...item,
-                  title: payload.new.title,
-                  url: payload.new.url,
-                  description: payload.new.description,
-                  tag: payload.new.tag,
-                  category: payload.new.category,
-                  pinned: Boolean(payload.new.pinned),
-                }
-              : item
-          )
-        );
-      } else if (payload.eventType === 'DELETE' && payload.old) {
-        setItems((prev) => prev.filter((x) => x.id !== String(payload.old.id)));
+    // Subscribe to lightweight sync notifications and re-fetch through authenticated RPC
+    const unsubscribeBroadcast = subscribeToClipboardBroadcast(
+      () => {
+        if (!isMounted) return;
+        setIsRealtimeActive(true);
+        void loadData(true);
+      },
+      (connected) => {
+        if (isMounted) setIsRealtimeActive(connected);
       }
-    });
-
-    // Subscribe to instant broadcast drops
-    const unsubscribeBroadcast = subscribeToClipboardBroadcast((item) => {
-      if (!isMounted || !item) return;
-      setIsRealtimeActive(true);
-      setItems((prev) => {
-        if (prev.some((x) => x.id === item.id)) return prev;
-        return [item, ...prev];
-      });
-    });
+    );
 
     return () => {
       isMounted = false;
-      unsubscribeDb();
       unsubscribeBroadcast();
     };
-  }, []);
+  }, [loadAttempt, sessionToken]);
 
-  // Keyboard navigation: Close on Escape
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (showAdminLogin) {
-          setShowAdminLogin(false);
-        } else {
-          onClose();
-        }
+    const dialog = dialogRef.current;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus({ preventScroll: true });
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, showAdminLogin, onClose]);
+  }, [isOpen]);
 
-  // Focus textarea when admin mode is active
   useEffect(() => {
-    if (isOpen && isAdmin && textareaRef.current) {
+    setCopyFeedback(null);
+    return () => {
+      copyAttemptRef.current += 1;
+      clearTimeout(copyTimerRef.current);
+    };
+  }, [isOpen]);
+
+  const handleCancel = event => {
+    event.preventDefault();
+    onClose();
+  };
+
+  // Focus textarea when admin mode is active.
+  useEffect(() => {
+    if (isOpen && canManageLinks && textareaRef.current) {
       textareaRef.current.focus();
     }
-  }, [isOpen, isAdmin]);
+  }, [isOpen, canManageLinks]);
 
   // Smart Auto-Detection
   const autoDetect = (content) => {
@@ -246,44 +232,33 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
 
   // 1-Click Copy Handler
   const handleCopy = async (item) => {
-    const textToCopy = item.url;
+    const attempt = ++copyAttemptRef.current;
+    clearTimeout(copyTimerRef.current);
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(textToCopy);
-      setCopiedId(item.id);
-      setTimeout(() => setCopiedId(null), 2000);
+      await navigator.clipboard.writeText(item.url);
+      copied = true;
     } catch {
-      const ta = document.createElement('textarea');
-      ta.value = textToCopy;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      setCopiedId(item.id);
-      setTimeout(() => setCopiedId(null), 2000);
-    }
-  };
-
-  // Admin Pin Authentication (No password in frontend strings or error messages)
-  const handleVerifyAdminPin = (e) => {
-    e.preventDefault();
-    if (verifyAdminCode(adminPinInput, remotePasscode)) {
-      setIsAdmin(true);
-      setShowAdminLogin(false);
-      setAdminPinInput('');
-      setAdminPinError('');
+      if (attempt !== copyAttemptRef.current || !dialogRef.current) return;
+      const focused = document.activeElement;
+      const fallback = document.createElement('textarea');
+      fallback.value = item.url;
+      fallback.readOnly = true;
+      fallback.className = 'sr-only';
+      fallback.tabIndex = -1;
+      dialogRef.current.append(fallback);
       try {
-        localStorage.setItem(ADMIN_AUTH_KEY, 'true');
-      } catch { }
-    } else {
-      setAdminPinError('Incorrect admin passcode. Access denied.');
+        fallback.select();
+        copied = document.execCommand('copy');
+      } catch { /* The browser declined clipboard access. */ }
+      finally {
+        fallback.remove();
+        focused?.focus({ preventScroll: true });
+      }
     }
-  };
-
-  const handleLockAdmin = () => {
-    setIsAdmin(false);
-    try {
-      localStorage.removeItem(ADMIN_AUTH_KEY);
-    } catch { }
+    if (attempt !== copyAttemptRef.current) return;
+    setCopyFeedback({ id: item.id, copied });
+    if (copied) copyTimerRef.current = setTimeout(() => setCopyFeedback(null), 2500);
   };
 
   // Admin Drop Submission
@@ -322,10 +297,16 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
     // Optimistic update
     setItems((prev) => [newItem, ...prev.filter((x) => x.id !== newItem.id)]);
 
-    // Save to Supabase and broadcast
+    // Save to Supabase and notify authenticated peers
     if (isSupabaseConfigured) {
-      await insertDbLink(newItem);
-      await broadcastClipboardDrop(newItem);
+      const { error } = await insertDbLink(newItem, sessionToken);
+      if (isStudentAuthError(error)) {
+        onSessionExpired?.();
+        return;
+      }
+      if (!error) {
+        await broadcastClipboardDrop('insert', sessionToken);
+      }
     }
 
     setDropContent('');
@@ -340,7 +321,14 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
     e.stopPropagation();
     setItems((prev) => prev.filter((item) => item.id !== id));
     if (isSupabaseConfigured) {
-      await deleteDbLink(id);
+      const { error } = await deleteDbLink(id, sessionToken);
+      if (isStudentAuthError(error)) {
+        onSessionExpired?.();
+        return;
+      }
+      if (!error) {
+        await broadcastClipboardDrop('delete', sessionToken);
+      }
     }
   };
 
@@ -351,7 +339,14 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
       prev.map((x) => (x.id === item.id ? { ...x, pinned: updated } : x))
     );
     if (isSupabaseConfigured) {
-      await updateDbLink(item.id, { pinned: updated });
+      const { error } = await updateDbLink(item.id, { pinned: updated }, sessionToken);
+      if (isStudentAuthError(error)) {
+        onSessionExpired?.();
+        return;
+      }
+      if (!error) {
+        await broadcastClipboardDrop('update', sessionToken);
+      }
     }
   };
 
@@ -359,176 +354,84 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
     if (window.confirm('Are you sure you want to clear all items from the live clipboard?')) {
       setItems([]);
       if (isSupabaseConfigured) {
-        await clearAllDbLinks();
+        const { error } = await clearAllDbLinks(sessionToken);
+        if (isStudentAuthError(error)) {
+          onSessionExpired?.();
+          return;
+        }
+        if (!error) {
+          await broadcastClipboardDrop('clear', sessionToken);
+        }
       }
     }
   };
 
-  // Filtered and Sorted Items (Pinned first, then newest)
-  const filteredItems = items
-    .filter((item) => {
-      // Type filter
-      if (activeFilter === 'link') {
-        const isUrl =
-          item.category === 'link' ||
-          item.category === 'web' ||
-          item.category === 'github' ||
-          item.category === 'figma' ||
-          item.category === 'google' ||
-          item.url.startsWith('http://') ||
-          item.url.startsWith('https://');
-        if (!isUrl) return false;
-      }
-      if (activeFilter === 'code' && item.category !== 'code' && !item.tag?.toLowerCase().includes('code')) return false;
-      if (activeFilter === 'prompt' && item.category !== 'prompt' && !item.tag?.toLowerCase().includes('prompt')) return false;
-      if (activeFilter === 'text' && item.category !== 'text' && item.category !== 'note' && item.tag?.toLowerCase().includes('code')) return false;
+  const entries = useMemo(() => items.map(item => ({
+    item,
+    type: getClipboardType(item),
+    searchable: [item.title, item.url, item.tag, item.description].join('\n').toLowerCase(),
+  })).sort((a, b) => Number(Boolean(b.item.pinned)) - Number(Boolean(a.item.pinned))), [items]);
 
-      // Search query
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      return (
-        item.title?.toLowerCase().includes(q) ||
-        item.url?.toLowerCase().includes(q) ||
-        item.tag?.toLowerCase().includes(q) ||
-        item.description?.toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => {
-      if (a.pinned && !b.pinned) return -1;
-      if (!a.pinned && b.pinned) return 1;
-      return 0;
-    });
+  const query = searchQuery.trim().toLowerCase();
+  const hasFilters = Boolean(query) || activeFilter !== 'all';
+  const matchingSearch = entries.filter(entry => entry.searchable.includes(query));
+  const filteredItems = activeFilter === 'all' ? matchingSearch : matchingSearch.filter(entry => entry.type === activeFilter);
+  const countLabel = `${filteredItems.length} ${filteredItems.length === 1 ? 'item' : 'items'}`;
+
+  const clearSearch = () => {
+    setSearchQuery('');
+    searchRef.current?.focus({ preventScroll: true });
+  };
 
   const liveDetection = dropContent ? autoDetect(dropContent) : null;
 
   if (!isOpen) return null;
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className="online-clipboard-backdrop"
-      onClick={onClose}
-      role="dialog"
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      onCancel={handleCancel}
       aria-modal="true"
       aria-labelledby="clipboard-modal-title"
     >
-      <div
-        className="online-clipboard-panel"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="online-clipboard-panel" data-admin={canManageLinks || undefined}>
         {/* Top Header Bar */}
         <header className="clipboard-panel-header">
           <div className="clipboard-title-group">
             <div>
               <div className="clipboard-heading-row">
                 <h2 id="clipboard-modal-title" className="clipboard-modal-title">
-                  Online Live Clipboard
+                  Live Clipboard
                 </h2>
-                <div className={`clipboard-live-pill ${isRealtimeActive ? 'is-active' : ''}`}>
-                  <span className="live-radio-dot" />
-                  <span>{isRealtimeActive ? 'Realtime Connected' : 'Offline Mirror'}</span>
+                <div className={`clipboard-live-pill ${isRealtimeActive && !feedError ? 'is-active' : ''}`}>
+                  <span className="live-radio-dot" aria-hidden="true" />
+                  <span>{feedError ? 'Connection issue' : isRealtimeActive ? 'Live feed' : 'Offline'}</span>
                 </div>
-                {items.length > 0 && (
-                  <span className="clipboard-count-chip">
-                    {items.length} {items.length === 1 ? 'item' : 'items'}
-                  </span>
-                )}
               </div>
               <p className="clipboard-subtitle">
-                Instructor drops code snippets, URLs, commands, and prompts in real-time. Click <strong>Copy</strong> to copy any item.
+                Find and copy resources your instructor shares during class.
               </p>
             </div>
           </div>
 
           <div className="clipboard-header-actions">
-            {isAdmin ? (
-              <button
-                type="button"
-                onClick={handleLockAdmin}
-                className="clipboard-admin-badge-btn is-unlocked"
-                title="Lock Admin Mode"
-              >
-                <span>Admin Active</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAdminLogin(true);
-                  setAdminPinError('');
-                }}
-                className="clipboard-admin-badge-btn"
-                title="Unlock Admin to Drop Items"
-              >
-                <span>Instructor Unlock</span>
-              </button>
-            )}
-
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               className="clipboard-close-btn"
               aria-label="Close clipboard modal"
               title="Close (Esc)"
-              style={{ width: 'auto', padding: '4px 10px', fontSize: '0.8125rem' }}
             >
-              Close
+              <X size={19} aria-hidden="true" />
             </button>
           </div>
         </header>
 
-        {/* Admin Login Dropdown Card */}
-        {showAdminLogin && !isAdmin && (
-          <div className="clipboard-admin-login-box">
-            <div className="clipboard-admin-login-header">
-              <div className="clipboard-admin-login-title">
-                <span>Instructor Authentication</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAdminLogin(false);
-                  setAdminPinError('');
-                }}
-                className="clipboard-subclose-btn"
-                aria-label="Close admin login"
-                style={{ width: 'auto', padding: '2px 8px', fontSize: '0.75rem' }}
-              >
-                Cancel
-              </button>
-            </div>
-
-            <form onSubmit={handleVerifyAdminPin} className="clipboard-admin-form">
-              <input
-                type="password"
-                placeholder="Enter admin passcode"
-                value={adminPinInput}
-                onChange={(e) => {
-                  setAdminPinInput(e.target.value);
-                  setAdminPinError('');
-                }}
-                className="clipboard-input clipboard-pin-field"
-                autoFocus
-                maxLength={20}
-              />
-              <button type="submit" className="btn btn-primary btn-sm clipboard-unlock-btn">
-                <span>Unlock Controls</span>
-              </button>
-            </form>
-
-            {adminPinError ? (
-              <div className="clipboard-pin-error-text" role="alert">
-                {adminPinError}
-              </div>
-            ) : (
-              <div className="clipboard-pin-hint-text">
-                Protected teacher portal for posting live materials and student resources.
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Admin Quick Paste Studio */}
-        {isAdmin && (
+        {canManageLinks && (
           <section className="clipboard-admin-paste-card">
             <div className="clipboard-admin-card-header">
               <div className="clipboard-admin-card-label">
@@ -632,94 +535,87 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
         {/* Filter, Search & Tabs Toolbar */}
         <div className="clipboard-filter-bar">
           <div className="clipboard-search-wrap">
+            <Search className="clipboard-search-icon" size={17} aria-hidden="true" />
             <input
+              ref={searchRef}
               type="text"
-              placeholder="Search items, commands, prompts or URLs..."
+              aria-label="Search clipboard items"
+              placeholder="Search clipboard items"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="clipboard-search-input"
-              style={{ paddingLeft: '14px' }}
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={clearSearch}
                 className="clipboard-clear-search-btn"
                 aria-label="Clear search"
-                style={{ width: 'auto', padding: '2px 8px', fontSize: '0.75rem' }}
               >
-                Clear
+                <X size={16} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="clipboard-category-chips" role="tablist">
-            {[
-              { id: 'all', label: `All (${items.length})` },
-              { id: 'code', label: 'Code' },
-              { id: 'link', label: 'Links' },
-              { id: 'prompt', label: 'Prompts' },
-              { id: 'text', label: 'Notes' },
-            ].map((chip) => (
+          <div className="clipboard-category-chips" role="group" aria-label="Filter clipboard by type">
+            {FILTERS.map(([id, label]) => (
               <button
-                key={chip.id}
+                key={id}
                 type="button"
-                role="tab"
-                aria-selected={activeFilter === chip.id}
-                className={`clipboard-chip ${activeFilter === chip.id ? 'active' : ''}`}
-                onClick={() => setActiveFilter(chip.id)}
+                aria-pressed={activeFilter === id}
+                className={`clipboard-chip ${activeFilter === id ? 'active' : ''}`}
+                onClick={() => setActiveFilter(id)}
               >
-                {chip.label}
+                {label}
               </button>
             ))}
           </div>
         </div>
 
         {/* Main Feed Container */}
-        <div className="clipboard-feed-container">
+        <div className="clipboard-feed-container" aria-busy={isLoading}>
           {isLoading ? (
-            <div className="clipboard-loading-state">
-              <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-                Connecting to Supabase Realtime clipboard...
-              </p>
+            <div className="clipboard-skeleton" aria-hidden="true">
+              <span /><span /><span />
+            </div>
+          ) : feedError ? (
+            <div className="clipboard-empty-state motion-reveal">
+              <span className="clipboard-state-icon"><WifiOff size={23} aria-hidden="true" /></span>
+              <h3 className="clipboard-empty-title">Clipboard unavailable</h3>
+              <p className="clipboard-empty-desc">Check your connection, then try loading the clipboard again.</p>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => {
+                searchRef.current?.focus({ preventScroll: true });
+                setLoadAttempt(attempt => attempt + 1);
+              }}><RefreshCw size={15} aria-hidden="true" /> Try again</button>
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="clipboard-empty-state">
+            <div className="clipboard-empty-state motion-reveal">
+              <span className="clipboard-state-icon">
+                {hasFilters ? <SearchX size={23} aria-hidden="true" /> : <ClipboardList size={23} aria-hidden="true" />}
+              </span>
               <h3 className="clipboard-empty-title">
-                {searchQuery || activeFilter !== 'all'
-                  ? 'No matching clipboard items found'
-                  : 'Online Clipboard is ready for drops'}
+                {hasFilters ? 'No matching items' : 'Nothing shared yet'}
               </h3>
               <p className="clipboard-empty-desc">
-                {searchQuery || activeFilter !== 'all'
-                  ? 'Try adjusting your search query or switching to the All filter tab.'
-                  : 'When your instructor posts starter templates, commands, links, or prompts during class, they sync instantly here.'}
+                {hasFilters ? 'Clear the filters to see all shared items.' : 'Links, code, and prompts will appear here as your instructor shares them.'}
               </p>
-              {!isAdmin && (
+              {hasFilters && (
                 <button
                   type="button"
-                  onClick={() => setShowAdminLogin(true)}
-                  className="btn btn-secondary btn-sm"
+                  onClick={() => { setActiveFilter('all'); clearSearch(); }}
+                  className="btn btn-outline btn-sm"
                 >
-                  <span>Instructor Unlock</span>
+                  Clear filters
                 </button>
               )}
             </div>
           ) : (
             <div className="clipboard-items-list">
-              {filteredItems.map((item) => {
-                const isUrl =
-                  item.category === 'link' ||
-                  item.category === 'web' ||
-                  item.category === 'github' ||
-                  item.category === 'figma' ||
-                  item.category === 'google' ||
-                  item.url.startsWith('http://') ||
-                  item.url.startsWith('https://');
-
-                const isCode = item.category === 'code' || item.tag?.toLowerCase().includes('code');
-                const isPrompt = item.category === 'prompt' || item.tag?.toLowerCase().includes('prompt');
-                const isCopied = copiedId === item.id;
+              {filteredItems.map(({ item, type }) => {
+                const isUrl = type === 'link';
+                const isCode = type === 'code';
+                const isPrompt = type === 'prompt';
+                const isCopied = copyFeedback?.id === item.id && copyFeedback.copied;
 
                 return (
                   <article
@@ -751,7 +647,7 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
                       </div>
 
                       {/* Admin Controls */}
-                      {isAdmin && (
+                      {canManageLinks && (
                         <div className="clipboard-card-admin-actions">
                           <button
                             type="button"
@@ -827,11 +723,10 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
                         className={`clipboard-copy-btn ${isCopied ? 'copied' : ''}`}
                         aria-label={`Copy ${item.title}`}
                       >
-                        {isCopied ? (
-                          <span>Copied to Clipboard</span>
-                        ) : (
-                          <span>Copy {isCode ? 'Code' : isUrl ? 'Link' : isPrompt ? 'Prompt' : 'Content'}</span>
-                        )}
+                        <span className="clipboard-copy-label" aria-hidden="true">
+                          <span><Copy size={16} /> {`Copy ${isCode ? 'code' : isUrl ? 'link' : isPrompt ? 'prompt' : 'note'}`}</span>
+                          <span className="clipboard-copy-confirmation"><Check size={16} /> Copied</span>
+                        </span>
                       </button>
 
                       {isUrl && (
@@ -842,7 +737,7 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
                           className="clipboard-open-external-btn"
                           title="Open URL in new browser tab"
                         >
-                          <span>Open</span>
+                          <ExternalLink size={15} aria-hidden="true" /><span>Open link</span>
                         </a>
                       )}
                     </div>
@@ -855,20 +750,17 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName }) {
 
         {/* Footer Bar */}
         <footer className="clipboard-panel-footer">
-          <div className="clipboard-footer-left">
-            <span className="clipboard-footer-dot" />
-            <span>Supabase Realtime Sync Active</span>
+          <div className="clipboard-footer-left clipboard-result-status" role="status" data-error={copyFeedback?.copied === false || undefined}>
+            {copyFeedback
+              ? copyFeedback.copied ? 'Copied to clipboard.' : 'Copy failed. Select the text and copy it manually.'
+              : isLoading ? 'Loading clipboard…' : feedError ? 'Load failed' : countLabel}
           </div>
 
           <div className="clipboard-footer-right">
-            {studentName ? (
-              <span>{studentName}</span>
-            ) : (
-              <span>Student Live Mode</span>
-            )}
+            {studentName || (canManageLinks ? 'Instructor view' : '')}
           </div>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -23,48 +23,13 @@
  */
 
 export const NIAT_CLASS_LINKS_STORAGE_KEY = 'niat_class_links';
-export const DEFAULT_ADMIN_CODE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_PASSCODE) || '';
-export const ADMIN_AUTH_KEY = 'niat_admin_unlocked';
-export const ADMIN_PASSCODE_KEY = 'niat_admin_passcode';
 export const GENAI_SUBMISSION_FORM_URL = 'https://forms.gle/4u63uAuy5ygU3q9b9';
 export const CLAUDE_101_SUBMISSION_FORM_URL = 'https://forms.gle/56UV3eHNccwb5LHK6';
 
 /**
- * Default links list: Pre-seeded with official assessment submission forms.
+ * Default links list: Empty by default; links are managed live in the Online Clipboard.
  */
-export const initialClassLinks = [
-  {
-    id: 'link-genai-assessment-form',
-    title: 'Gen AI Assessment 1 Submission Form',
-    url: 'https://forms.gle/4u63uAuy5ygU3q9b9',
-    description: 'Official response submission form for Generative AI projects (Assessment 1)',
-    tag: 'Submission',
-    category: 'google',
-    pinned: true,
-    addedAt: 'Official Form',
-  },
-  {
-    id: 'link-claude-101-assessment-form',
-    title: 'Claude 101 (Assessment 2) Submission Form',
-    url: 'https://forms.gle/56UV3eHNccwb5LHK6',
-    description: 'Official Google Form submission for Claude 101 certificate verification and proof',
-    tag: 'Submission',
-    category: 'google',
-    pinned: true,
-    addedAt: 'Official Form',
-  },
-];
-
-/**
- * Validates the entered 4-digit admin code against remote, stored, or default passcode
- */
-export function verifyAdminCode(enteredCode = '', remoteCode = null) {
-  if (!enteredCode) return false;
-  const stored = typeof window !== 'undefined' ? localStorage.getItem(ADMIN_PASSCODE_KEY) : null;
-  const target = remoteCode || stored || DEFAULT_ADMIN_CODE;
-  if (!target) return false;
-  return enteredCode.trim() === target.trim();
-}
+export const initialClassLinks = [];
 
 /**
  * Smart detection helper to classify URLs and determine icon types

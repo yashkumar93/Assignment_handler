@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
+import spriteSheet from '../../assets/open-peeps.png';
 
 const config = {
-  src: '/open-peeps-sheet.png',
-  fallbackSrc: 'https://s3-us-west-2.amazonaws.com/s.cdpn.io/175711/open-peeps-sheet.png',
   rows: 15,
   cols: 7
 };
@@ -128,7 +127,7 @@ export default function SkipperCanvas({ className = '' }) {
     const crowd = [];
 
     const img = document.createElement('img');
-    img.crossOrigin = 'anonymous';
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const createPeeps = () => {
       const { rows, cols } = config;
@@ -204,6 +203,8 @@ export default function SkipperCanvas({ className = '' }) {
       availablePeeps.push(...allPeeps);
 
       initCrowd();
+      if (motion.matches) crowd.forEach(peep => peep.walk.pause());
+      render();
     };
 
     const render = () => {
@@ -220,25 +221,30 @@ export default function SkipperCanvas({ className = '' }) {
       ctx.restore();
     };
 
+    const syncMotion = () => {
+      crowd.forEach(peep => peep.walk.paused(motion.matches));
+      if (motion.matches) gsap.ticker.remove(render);
+      else gsap.ticker.add(render);
+    };
+
+    const observer = new ResizeObserver(resize);
     const init = () => {
       if (!isMounted) return;
       createPeeps();
       resize();
-      gsap.ticker.add(render);
-      window.addEventListener('resize', resize);
+      syncMotion();
+      observer.observe(canvas);
+      motion.addEventListener('change', syncMotion);
     };
 
     img.onload = init;
-    img.onerror = () => {
-      if (img.src !== config.fallbackSrc) {
-        img.src = config.fallbackSrc;
-      }
-    };
-    img.src = config.src;
+    img.src = spriteSheet;
 
     return () => {
       isMounted = false;
-      window.removeEventListener('resize', resize);
+      img.onload = null;
+      observer.disconnect();
+      motion.removeEventListener('change', syncMotion);
       gsap.ticker.remove(render);
       crowd.forEach((peep) => {
         if (peep.walk) peep.walk.kill();

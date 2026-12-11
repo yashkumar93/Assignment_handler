@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { GENAI_PROJECTS, getGenAiProjectForStudent, ALL_STUDENT_NAMES } from '../data/genAiProjects';
 import CoverPageBuilder from './CoverPageBuilder';
+
+const GENAI_PROJECTS = [];
+const ALL_STUDENT_NAMES = [];
+const getGenAiProjectForStudent = () => null;
 
 const CATEGORY_COLORS = {
   'AI-Powered': { bg: 'rgba(139, 92, 246, 0.12)', border: 'rgba(139, 92, 246, 0.3)', text: '#A78BFA' },
@@ -140,7 +143,7 @@ export default function GenAiSection({
 
             <div className="genai-track-pill">
               <span className="genai-pill-dot" />
-              <span>Generative AI Track</span>
+              <span>LLM Applications Track</span>
             </div>
 
             <a
@@ -150,7 +153,7 @@ export default function GenAiSection({
                 const el = document.getElementById('genai-requirements');
                 if (el) {
                   e.preventDefault();
-                  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  el.scrollIntoView({ block: 'start' });
                 }
               }}
               title="Jump to requirements guide"
@@ -165,7 +168,7 @@ export default function GenAiSection({
                 const el = document.getElementById('genai-submission');
                 if (el) {
                   e.preventDefault();
-                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  el.scrollIntoView({ block: 'center' });
                 }
               }}
               title="Jump to submission form"
@@ -373,8 +376,8 @@ export default function GenAiSection({
                   </span>
                   <div className="genai-progress-track">
                     <div
-                      className="genai-progress-fill"
-                      style={{ width: `${progressPercent}%` }}
+                      className="genai-progress-fill motion-progress-fill"
+                      style={{ transform: `scaleX(${progressPercent / 100})` }}
                     />
                   </div>
                 </div>
@@ -601,7 +604,7 @@ export default function GenAiSection({
             <section id="genai-submission" style={{ scrollMarginTop: '6rem' }}>
               <div className="genai-card genai-submission-active-card">
                 <div className="genai-submission-badge active">
-                  <span className="live-pulse-dot" aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
                   <span>Final Phase · Submissions Open</span>
                 </div>
                 <h2 className="genai-submission-title">

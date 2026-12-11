@@ -420,12 +420,12 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
 
   const jumpTo = (id) => {
     const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (el) el.scrollIntoView({ block: 'start' });
   };
 
   const openCover = () => {
     setActiveTab('cover');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   };
 
   const doneCount = doneSet.size;
@@ -465,12 +465,11 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           font-weight: 600;
           color: var(--color-text-primary);
           cursor: pointer;
-          transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 150ms ease;
+          transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
         }
         .wlr-pill-btn:hover {
           border-color: ${BLUE};
           color: ${BLUE};
-          transform: translateY(-1px);
         }
         .wlr-structure-card {
           text-align: left;
@@ -481,12 +480,11 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           padding: 1.15rem 1.25rem;
           position: relative;
           box-shadow: var(--shadow-card);
-          transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+          transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
         }
         .wlr-structure-card:hover {
           border-color: ${BLUE};
           box-shadow: var(--shadow-card-hover);
-          transform: translateY(-2px);
         }
         .wlr-hero-primary {
           display: inline-flex;
@@ -502,11 +500,10 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           text-decoration: none;
           cursor: pointer;
           box-shadow: 0 4px 14px rgba(0,0,0,0.18);
-          transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+          transition: box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease);
         }
         .wlr-hero-primary:hover {
           background: #EFF6FF;
-          transform: translateY(-1px);
           box-shadow: 0 6px 18px rgba(0,0,0,0.24);
         }
         .wlr-hero-secondary {
@@ -521,12 +518,11 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           font-weight: 600;
           font-size: 0.88rem;
           cursor: pointer;
-          transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+          transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
         }
         .wlr-hero-secondary:hover {
           background: rgba(255,255,255,0.22);
           border-color: rgba(255,255,255,0.45);
-          transform: translateY(-1px);
         }
         .wlr-doc-cta {
           display: inline-flex;
@@ -541,11 +537,10 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           font-size: 0.88rem;
           text-decoration: none;
           cursor: pointer;
-          transition: background-color 150ms ease, transform 150ms ease;
+          transition: background-color var(--dur) var(--ease);
         }
         .wlr-doc-cta:hover {
           background: ${BLUE_DARK};
-          transform: translateY(-1px);
         }
         .wlr-subtle-btn {
           display: inline-flex;
@@ -559,7 +554,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
           font-weight: 600;
           font-size: 0.84rem;
           cursor: pointer;
-          transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+          transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background-color var(--dur) var(--ease);
         }
         .wlr-subtle-btn:hover {
           border-color: ${BLUE};
@@ -608,7 +603,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
             borderRadius: 999, padding: '0.28rem 0.85rem', fontSize: '0.76rem', fontWeight: 700,
             letterSpacing: '0.06em', textTransform: 'uppercase', color: '#DBEAFE', marginBottom: '0.85rem',
           }}>
-            Web Dev Lab Report · HTML &amp; CSS Track
+            Web Dev Lab Report · Frontend Development Track
           </div>
 
           <h1 style={{ fontSize: 'clamp(1.7rem, 4.2vw, 2.5rem)', fontWeight: 800, margin: '0 0 0.35rem', lineHeight: 1.15, color: '#fff' }}>
@@ -871,10 +866,9 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
                 background: 'var(--color-bg-surface-alt)', overflow: 'hidden',
                 border: '1px solid var(--color-border-subtle)',
               }}>
-                <div style={{
-                  width: `${donePct}%`, height: '100%', borderRadius: 999,
+                <div className="motion-progress-fill" style={{
+                  transform: `scaleX(${donePct / 100})`, height: '100%', borderRadius: 999,
                   background: doneCount === PRACTICALS.length ? EMERALD : `linear-gradient(90deg, ${BLUE}, #3B82F6)`,
-                  transition: 'width 260ms ease',
                 }} />
               </div>
             </Panel>
@@ -988,7 +982,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
                             </span>
                           </span>
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-tertiary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                            style={{ flexShrink: 0, marginTop: 10, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                            style={{ flexShrink: 0, marginTop: 10, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform var(--motion-progress-duration) var(--ease-out)' }}>
                             <polyline points="6 9 12 15 18 9" />
                           </svg>
                         </button>
@@ -1021,7 +1015,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
                       </div>
 
                       {open && (
-                        <div className="wlr-practical-body">
+                        <div className="wlr-practical-body motion-reveal">
                           {/* Key concept tags */}
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.7rem' }}>
                             {p.tags.map(tag => (
@@ -1327,7 +1321,7 @@ export default function WebLabReport({ studentName, onBackToAssessments }) {
                           border: `2px solid ${isChecked ? EMERALD : 'var(--color-border-strong)'}`,
                           background: isChecked ? EMERALD : 'transparent',
                           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                          transition: 'all 150ms ease',
+                          transition: 'background-color var(--dur) var(--ease), border-color var(--dur) var(--ease)',
                         }}>
                           {isChecked && <CheckIcon size={12} color="#fff" />}
                         </span>

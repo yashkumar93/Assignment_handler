@@ -1,5 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import StructureSection from './components/StructureSection';
@@ -7,59 +6,60 @@ import RequirementsSection from './components/RequirementsSection';
 import RubricSection from './components/RubricSection';
 import Footer from './components/Footer';
 import LandingPage from './components/LandingPage';
-import GenAiSection from './components/GenAiSection';
-import GenAiAssessment2 from './components/GenAiAssessment2';
-import GenAiAssessment3 from './components/GenAiAssessment3';
-import GenAiLabReport from './components/GenAiLabReport';
-import WebLabReport from './components/WebLabReport';
-import Skiper8 from './components/ui/skiper-ui/skiper8';
-import StudentNameModal from './components/StudentNameModal';
+import LoginPage from './components/LoginPage';
 import OnlineClipboardModal from './components/OnlineClipboardModal';
 import TrackAssessmentPage from './components/TrackAssessmentPage';
-import CoverPageBuilder from './components/CoverPageBuilder';
+import LabCoverPageBuilder from './components/LabCoverPageBuilder';
+import {
+  clearStoredStudentSession,
+  logoutStudent,
+  recordStudentActivity,
+  SESSION_IDLE_MS,
+  STUDENT_SESSION_STORAGE_KEY,
+  readStoredStudentSession,
+  saveStoredStudentSession,
+  verifyStudentSession,
+} from './lib/supabase';
 
-// Code-split heavy reference guides (downloaded on-demand only when student navigates to them)
+const ProfilePage = lazy(() => import('./components/ProfilePage'));
 const GitHubGuide = lazy(() => import('./components/GitHubGuide'));
 const ScreenshotGuide = lazy(() => import('./components/ScreenshotGuide'));
+const GenAiSection = lazy(() => import('./components/GenAiSection'));
+const GenAiLabReport = lazy(() => import('./components/GenAiLabReport'));
+const WebLabReport = lazy(() => import('./components/WebLabReport'));
+const CoverPageBuilder = lazy(() => import('./components/CoverPageBuilder'));
 
 const GuideLoadingFallback = () => (
-  <div className="wrap" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-tertiary)', fontSize: '0.9375rem' }}>
-    Loading guide...
+  <div className="wrap portal-guide-loading" role="status">
+    <span>Loading guide…</span>
+    <div className="portal-guide-skeleton" aria-hidden="true"><i /><i /><i /></div>
   </div>
 );
 
+const pageLoading = <div className="wrap portal-page-intro" role="status"><p>Loading page…</p></div>;
+
 function resolveRouteFromHash(rawHash = '') {
   const hash = rawHash.replace(/^#/, '').toLowerCase().trim();
+  if (hash === 'profile') return { view: 'profile' };
   if (!hash) return { view: 'landing' };
   if (hash === 'github-guide') return { view: 'github-guide' };
   if (hash === 'pdf-guide') return { view: 'pdf-guide' };
+  if (hash === 'cover-page-builder') return { view: 'cover-page-builder' };
   if (hash === 'genai-assessment-select') return { view: 'genai-track-select', track: 'genai' };
   if (hash === 'html-css-assessment-select') return { view: 'html-css-track-select', track: 'html-css' };
-  if (hash === 'web-lab-report') return { view: 'web-lab-report', track: 'html-css' };
-  if (hash === 'genai-lab-report') return { view: 'genai-lab-report', track: 'genai' };
-  if (hash === 'genai-assessment-3') return { view: 'genai-assessment-3', track: 'genai', assessment: 3 };
-  if (hash === 'genai-assessment-2') return { view: 'genai-assessment-2', track: 'genai', assessment: 2 };
-  if (hash === 'genai') return { view: 'genai', track: 'genai', assessment: 1 };
-  if (hash === 'html-css') return { view: 'assignment', track: 'html-css', assessment: 1 };
+  if (hash === 'web-lab-report') return { view: 'html-css-track-select', track: 'html-css' };
+  if (hash === 'genai-lab-report') return { view: 'genai-track-select', track: 'genai' };
+  if (hash === 'genai-assessment-3') return { view: 'genai-track-select', track: 'genai' };
+  if (hash === 'genai-assessment-2') return { view: 'genai-track-select', track: 'genai' };
+  if (hash === 'genai') return { view: 'genai-track-select', track: 'genai' };
+  if (hash === 'html-css') return { view: 'html-css-track-select', track: 'html-css' };
   return null;
 }
 
 export default function App() {
-  const [studentName, setStudentName] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('niat_student_name') || '';
-    }
-    return '';
-  });
-
-  const [showNameModal, setShowNameModal] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return !localStorage.getItem('niat_student_name');
-    }
-    return false;
-  });
-
-  const [showPreloader, setShowPreloader] = useState(false);
+  const [studentSession, setStudentSession] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(() => Boolean(readStoredStudentSession()?.token));
+  const studentName = studentSession?.student?.username || '';
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('niat_react_theme');
@@ -69,6 +69,123 @@ export default function App() {
     }
     return 'light';
   });
+
+  useEffect(() => {
+    const stored = readStoredStudentSession();
+    if (!stored?.token) {
+      setCheckingSession(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCheckingSession(true);
+    verifyStudentSession(stored.token).then((res) => {
+      if (cancelled) return;
+      if (res.valid && res.student) {
+        const refreshed = {
+          token: stored.token,
+          student: res.student,
+          expiresAt: res.expiresAt || stored.expiresAt || null,
+        };
+        saveStoredStudentSession(refreshed);
+        setStudentSession(refreshed);
+      } else {
+        clearStoredStudentSession();
+        setStudentSession(null);
+      }
+      setCheckingSession(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!studentSession) return;
+    const { token } = studentSession;
+    let deadline = Math.min(Date.parse(studentSession.expiresAt) || 0, Date.now() + SESSION_IDLE_MS);
+    let expirationTimer;
+    let activityTimer;
+    let latestActivity = 0;
+    let nextSend = 0;
+    let sending = false;
+    let stopped = false;
+
+    function signOut(revoke) {
+      stopped = true;
+      setShowClipboardModal(false);
+      setStudentSession(null);
+      if (revoke) void logoutStudent(token);
+    }
+
+    function checkDeadline() {
+      clearTimeout(expirationTimer);
+      const stored = readStoredStudentSession();
+      if (stored && stored.token !== token) return signOut(false);
+      if (stored) deadline = Math.max(deadline, Math.min(Date.parse(stored.expiresAt), Date.now() + SESSION_IDLE_MS));
+      if (Date.now() >= deadline) return signOut(true);
+      expirationTimer = setTimeout(checkDeadline, deadline - Date.now());
+    }
+
+    async function sendActivity() {
+      activityTimer = undefined;
+      if (stopped || sending || !latestActivity) return;
+      checkDeadline();
+      if (stopped) return;
+      const activity = latestActivity;
+      latestActivity = 0;
+      nextSend = Date.now() + 15000;
+      sending = true;
+      try {
+        const { data, error } = await recordStudentActivity(token, activity);
+        if (stopped || error) return;
+        if (!data) return signOut(true);
+        const stored = readStoredStudentSession();
+        if (stored && stored.token !== token) return signOut(false);
+        deadline = Math.max(deadline, Date.parse(data), Date.parse(stored?.expiresAt) || 0);
+        saveStoredStudentSession({ ...studentSession, expiresAt: new Date(deadline).toISOString() });
+        checkDeadline();
+      } finally {
+        sending = false;
+        if (!stopped && latestActivity) scheduleActivity();
+      }
+    }
+
+    function scheduleActivity() {
+      if (!sending && activityTimer === undefined) {
+        activityTimer = setTimeout(sendActivity, Math.max(0, nextSend - Date.now()));
+      }
+    }
+
+    function onActivity(event) {
+      if (stopped || !event.isTrusted || document.hidden) return;
+      if (Date.now() >= deadline) checkDeadline();
+      if (stopped) return;
+      latestActivity = Date.now();
+      scheduleActivity();
+    }
+
+    function onStorage(event) {
+      if (event.key !== STUDENT_SESSION_STORAGE_KEY && event.key !== null) return;
+      if (!readStoredStudentSession()) return signOut(false);
+      checkDeadline();
+    }
+
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'input'];
+    checkDeadline();
+    events.forEach(type => window.addEventListener(type, onActivity, { passive: true, capture: true }));
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', checkDeadline);
+    return () => {
+      stopped = true;
+      clearTimeout(expirationTimer);
+      clearTimeout(activityTimer);
+      events.forEach(type => window.removeEventListener(type, onActivity, true));
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', checkDeadline);
+    };
+  }, [studentSession]);
 
   // selectedTrack: 'html-css' | 'genai' — remembered when on track-select view
   const [selectedAssessment, setSelectedAssessment] = useState(1);
@@ -89,6 +206,15 @@ export default function App() {
     }
     return 'landing';
   });
+  const [coverReturnTrack, setCoverReturnTrack] = useState(null);
+  const appRef = useRef(null);
+  const previousView = useRef(currentView);
+
+  useEffect(() => {
+    if (previousView.current === currentView) return;
+    previousView.current = currentView;
+    appRef.current?.querySelector('main')?.focus({ preventScroll: true });
+  }, [currentView]);
 
   useEffect(() => {
     const handleHash = () => {
@@ -103,37 +229,34 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const activeTheme = currentView === 'landing' ? 'light' : theme;
-    document.documentElement.setAttribute('data-theme', activeTheme);
-    document.documentElement.classList.toggle('dark', activeTheme === 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     try {
       localStorage.setItem('niat_react_theme', theme);
     } catch (e) { }
-  }, [theme, currentView]);
+  }, [theme]);
+
+  const handleLoginSuccess = (session) => {
+    setStudentSession(session);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleLogout = () => {
+    const token = studentSession?.token;
+    setShowClipboardModal(false);
+    setStudentSession(null);
+    void logoutStudent(token);
+  };
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  const handleSaveStudentName = (name) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setStudentName(trimmed);
-    try {
-      localStorage.setItem('niat_student_name', trimmed);
-    } catch (e) { }
-
-    setShowNameModal(false);
-    setShowPreloader(true);
-  };
-
-  const handleUpdateStudentName = (name) => {
-    const trimmed = (name || '').trim();
-    if (!trimmed) return;
-    setStudentName(trimmed);
-    try {
-      localStorage.setItem('niat_student_name', trimmed);
-    } catch (e) { }
+  const handleOpenCoverPageBuilder = () => {
+    setCoverReturnTrack(currentView.endsWith('-track-select') ? selectedTrack : null);
+    setCurrentView('cover-page-builder');
+    window.location.hash = 'cover-page-builder';
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleSelectTrack = (track) => {
@@ -141,12 +264,12 @@ export default function App() {
       setSelectedTrack('html-css');
       setCurrentView('html-css-track-select');
       window.location.hash = 'html-css-assessment-select';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     } else if (track === 'genai') {
       setSelectedTrack('genai');
       setCurrentView('genai-track-select');
       window.location.hash = 'genai-assessment-select';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
 
@@ -156,14 +279,14 @@ export default function App() {
       setSelectedTrack('html-css');
       setCurrentView('web-lab-report');
       window.location.hash = 'web-lab-report';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
     if (track === 'genai' && (assessmentNumber === 'lab' || assessmentNumber === 'lab-report')) {
       setSelectedTrack('genai');
       setCurrentView('genai-lab-report');
       window.location.hash = 'genai-lab-report';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
     setSelectedAssessment(assessmentNumber);
@@ -171,21 +294,11 @@ export default function App() {
       if (assessmentNumber !== 1) return; // Only assessment 1 active for html-css
       setCurrentView('assignment');
       window.location.hash = 'html-css';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (track === 'genai') {
-      if (assessmentNumber === 1) {
-        setCurrentView('genai');
-        window.location.hash = 'genai';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (assessmentNumber === 2) {
-        setCurrentView('genai-assessment-2');
-        window.location.hash = 'genai-assessment-2';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (assessmentNumber === 3) {
-        setCurrentView('genai-assessment-3');
-        window.location.hash = 'genai-assessment-3';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } else if (track === 'genai' && assessmentNumber === 1) {
+      setCurrentView('genai');
+      window.location.hash = 'genai';
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
 
@@ -198,7 +311,7 @@ export default function App() {
       setCurrentView('html-css-track-select');
       window.location.hash = 'html-css-assessment-select';
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const [guideReturnTrack, setGuideReturnTrack] = useState('assignment');
@@ -208,17 +321,21 @@ export default function App() {
     setGuideReturnTrack(origin);
     setCurrentView('github-guide');
     window.location.hash = 'github-guide';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleOpenPdfGuide = (origin = 'assignment') => {
     setGuideReturnTrack(origin);
     setCurrentView('pdf-guide');
     window.location.hash = 'pdf-guide';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleBackToAssignment = () => {
+    if (guideReturnTrack === 'landing') {
+      handleBackToLanding();
+      return;
+    }
     if (guideReturnTrack === 'genai') {
       setCurrentView('genai');
       window.location.hash = 'genai';
@@ -226,7 +343,7 @@ export default function App() {
       setCurrentView('assignment');
       window.location.hash = 'html-css';
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleBackToLanding = () => {
@@ -235,73 +352,126 @@ export default function App() {
       window.location.hash = '';
       history.replaceState(null, '', window.location.pathname);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  // Personalized words for the Skiper8 loading animation
-  const preloaderWords = studentName
-    ? ['Hello', 'नमस्ते', 'Hola!', 'Bonjour', 'Ciao', 'Konnichiwa', 'Hallo', 'Olá', 'Welcome', studentName, 'Assignment Portal']
-    : ['Hello', 'Welcome', 'Assignment Portal'];
+  const guideTrack = guideReturnTrack === 'genai' ? 'genai' : 'assignment';
+  const guideBackLabel = guideReturnTrack === 'landing' ? 'Back to workspace' : 'Back to assessments';
 
   return (
-    <div className="app-container">
-      {/* First-time entry Name Onboarding Modal */}
-      <StudentNameModal
-        isOpen={showNameModal}
-        onSubmit={handleSaveStudentName}
-        onClose={() => setShowNameModal(false)}
-      />
-
-      {/* Loading Animation with Personalized Student Name */}
-      <AnimatePresence mode="wait">
-        {showPreloader && (
-          <Skiper8
-            words={preloaderWords}
-            studentName={studentName}
-            onComplete={() => setShowPreloader(false)}
-          />
-        )}
-      </AnimatePresence>
-
-      {currentView === 'landing' ? (
+    <div
+      ref={appRef}
+      className="app-container"
+      onPointerDownCapture={event => event.currentTarget.removeAttribute('data-keyboard-input')}
+      onKeyDownCapture={event => event.currentTarget.setAttribute('data-keyboard-input', '')}
+      onClickCapture={event => {
+        if (event.detail === 0) event.currentTarget.setAttribute('data-keyboard-input', '');
+      }}
+    >
+      {checkingSession ? (
+        <div className="portal-auth-loading" role="status" aria-live="polite">
+          <div className="portal-auth-loading-inner">
+            <span>Verifying your session…</span>
+          </div>
+        </div>
+      ) : !studentSession ? (
+        <LoginPage
+          onLoginSuccess={handleLoginSuccess}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      ) : currentView === 'profile' ? (
+        <>
+          <Navbar onBackToHome={handleBackToLanding} onBackToAssignment={handleBackToLanding}
+            backLabel="Workspace" theme={theme} onToggleTheme={toggleTheme} />
+          <Suspense fallback={pageLoading}>
+            <ProfilePage key={studentSession.token} session={studentSession} onLogout={handleLogout}
+              onSave={changes => {
+                const stored = readStoredStudentSession();
+                if (stored?.token !== studentSession.token) return;
+                const updated = { ...stored, student: { ...stored.student, ...changes } };
+                saveStoredStudentSession(updated);
+                setStudentSession(updated);
+              }} />
+          </Suspense>
+        </>
+      ) : currentView === 'landing' ? (
         <LandingPage
           onSelectTrack={handleSelectTrack}
-          studentName={studentName}
-          onOpenNameModal={() => setShowNameModal(true)}
+          onOpenCoverPageBuilder={handleOpenCoverPageBuilder}
           onOpenClipboard={() => setShowClipboardModal(true)}
-        />
-      ) : currentView === 'html-css-track-select' ? (
-        <TrackAssessmentPage
-          track="html-css"
           studentName={studentName}
-          onSelectAssessment={(num) => handleSelectAssessment('html-css', num)}
-          onBackToLanding={handleBackToLanding}
+          sessionToken={studentSession?.token}
+          profileStudent={studentSession.student}
+          onSessionExpired={handleLogout}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
-      ) : currentView === 'genai-track-select' ? (
+      ) : currentView === 'cover-page-builder' ? (
+        <>
+          <Navbar
+            onBackToHome={handleBackToLanding}
+            onBackToAssessments={coverReturnTrack ? () => handleSelectTrack(coverReturnTrack) : handleBackToLanding}
+            backLabel={coverReturnTrack ? 'Back to course' : 'Back to workspace'}
+            studentName={studentName}
+            profileStudent={studentSession.student}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onOpenClipboard={() => setShowClipboardModal(true)}
+          />
+          <main id="top" className="portal-builder" tabIndex={-1}>
+            <div className="wrap">
+              <header className="portal-page-intro motion-reveal">
+                <h1>Cover Page Builder</h1>
+                <p>Create an A4 cover for an assessment or lab report.</p>
+              </header>
+              <LabCoverPageBuilder
+                studentName={studentName}
+                storageKey="universal-cover-v5"
+                defaultSubject={coverReturnTrack === 'genai' ? 'Building LLM Applications' : 'Frontend Development'}
+                defaultTitle="Assessment Cover Page"
+                titlePlaceholder="e.g., Assessment Cover Page"
+                defaultTag="Assessment 1"
+                defaultSemester="Semester 2"
+                accentColor="var(--color-accent-solid)"
+                universal
+                initialMode="assessment"
+                showFooter={false}
+              />
+            </div>
+          </main>
+        </>
+      ) : currentView === 'html-css-track-select' || currentView === 'genai-track-select' ? (
         <TrackAssessmentPage
-          track="genai"
+          track={selectedTrack}
           studentName={studentName}
-          onSelectAssessment={(num) => handleSelectAssessment('genai', num)}
+          profileStudent={studentSession.student}
+          onSelectAssessment={(num) => handleSelectAssessment(selectedTrack, num)}
           onBackToLanding={handleBackToLanding}
+          onOpenCoverPageBuilder={handleOpenCoverPageBuilder}
+          onOpenClipboard={() => setShowClipboardModal(true)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
       ) : currentView === 'github-guide' ? (
         <>
           <Navbar
             onBackToHome={handleBackToLanding}
             onBackToAssignment={handleBackToAssignment}
-            view="github-guide"
-            track={guideReturnTrack}
+            backLabel={guideBackLabel}
             studentName={studentName}
+            profileStudent={studentSession.student}
             theme={theme}
             onToggleTheme={toggleTheme}
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
-          <main id="top">
+          <main id="top" tabIndex={-1}>
             <Suspense fallback={<GuideLoadingFallback />}>
               <GitHubGuide
                 onBackToAssignment={handleBackToAssignment}
                 studentName={studentName}
-                initialTrack={guideReturnTrack}
+                initialTrack={guideTrack}
+                backLabel={guideBackLabel}
               />
             </Suspense>
           </main>
@@ -315,44 +485,22 @@ export default function App() {
           <Navbar
             onBackToHome={handleBackToLanding}
             onBackToAssignment={handleBackToAssignment}
-            view="pdf-guide"
-            track={guideReturnTrack}
+            backLabel={guideBackLabel}
             studentName={studentName}
+            profileStudent={studentSession.student}
             theme={theme}
             onToggleTheme={toggleTheme}
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
-          <main id="top">
+          <main id="top" tabIndex={-1}>
             <Suspense fallback={<GuideLoadingFallback />}>
               <ScreenshotGuide
                 onBackToAssignment={handleBackToAssignment}
                 studentName={studentName}
-                track={guideReturnTrack}
+                track={guideTrack}
+                backLabel={guideBackLabel}
               />
             </Suspense>
-          </main>
-          <Footer
-            onBackToHome={handleBackToLanding}
-            studentName={studentName}
-          />
-        </>
-      ) : currentView === 'genai-assessment-2' ? (
-        <>
-          <Navbar
-            onBackToHome={handleBackToLanding}
-            onBackToAssessments={handleBackToTrackSelect}
-            studentName={studentName}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            view="genai-assessment-2"
-            track="genai"
-            onOpenClipboard={() => setShowClipboardModal(true)}
-          />
-          <main id="top">
-            <GenAiAssessment2
-              studentName={studentName}
-              onBackToAssessments={handleBackToTrackSelect}
-            />
           </main>
           <Footer
             onBackToHome={handleBackToLanding}
@@ -365,17 +513,15 @@ export default function App() {
             onBackToHome={handleBackToLanding}
             onBackToAssessments={handleBackToTrackSelect}
             studentName={studentName}
+            profileStudent={studentSession.student}
             theme={theme}
             onToggleTheme={toggleTheme}
-            view="web-lab-report"
-            track="html-css"
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
-          <main id="top">
-            <WebLabReport
-              studentName={studentName}
-              onBackToAssessments={handleBackToTrackSelect}
-            />
+          <main id="top" tabIndex={-1}>
+            <Suspense fallback={pageLoading}>
+              <WebLabReport studentName={studentName} onBackToAssessments={handleBackToTrackSelect} />
+            </Suspense>
           </main>
           <Footer
             onBackToHome={handleBackToLanding}
@@ -388,40 +534,15 @@ export default function App() {
             onBackToHome={handleBackToLanding}
             onBackToAssessments={handleBackToTrackSelect}
             studentName={studentName}
+            profileStudent={studentSession.student}
             theme={theme}
             onToggleTheme={toggleTheme}
-            view="genai-lab-report"
-            track="genai"
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
-          <main id="top">
-            <GenAiLabReport
-              studentName={studentName}
-              onBackToAssessments={handleBackToTrackSelect}
-            />
-          </main>
-          <Footer
-            onBackToHome={handleBackToLanding}
-            studentName={studentName}
-          />
-        </>
-      ) : currentView === 'genai-assessment-3' ? (
-        <>
-          <Navbar
-            onBackToHome={handleBackToLanding}
-            onBackToAssessments={handleBackToTrackSelect}
-            studentName={studentName}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            view="genai-assessment-3"
-            track="genai"
-            onOpenClipboard={() => setShowClipboardModal(true)}
-          />
-          <main id="top">
-            <GenAiAssessment3
-              studentName={studentName}
-              onBackToAssessments={handleBackToTrackSelect}
-            />
+          <main id="top" tabIndex={-1}>
+            <Suspense fallback={pageLoading}>
+              <GenAiLabReport studentName={studentName} onBackToAssessments={handleBackToTrackSelect} />
+            </Suspense>
           </main>
           <Footer
             onBackToHome={handleBackToLanding}
@@ -434,21 +555,22 @@ export default function App() {
             onBackToHome={handleBackToLanding}
             onBackToAssessments={handleBackToTrackSelect}
             studentName={studentName}
+            profileStudent={studentSession.student}
             theme={theme}
             onToggleTheme={toggleTheme}
-            view="genai"
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
-          <main id="top">
-            <GenAiSection
-              studentName={studentName}
-              onBackToHome={handleBackToLanding}
-              onBackToAssessments={handleBackToTrackSelect}
-              onUpdateStudentName={handleUpdateStudentName}
-              onOpenGithubGuide={() => handleOpenGithubGuide('genai')}
-              onOpenPdfGuide={() => handleOpenPdfGuide('genai')}
-              assessmentNumber={selectedAssessment}
-            />
+          <main id="top" tabIndex={-1}>
+            <Suspense fallback={pageLoading}>
+              <GenAiSection
+                studentName={studentName}
+                onBackToHome={handleBackToLanding}
+                onBackToAssessments={handleBackToTrackSelect}
+                onOpenGithubGuide={() => handleOpenGithubGuide('genai')}
+                onOpenPdfGuide={() => handleOpenPdfGuide('genai')}
+                assessmentNumber={selectedAssessment}
+              />
+            </Suspense>
           </main>
           <Footer
             onBackToHome={handleBackToLanding}
@@ -461,12 +583,12 @@ export default function App() {
             onBackToHome={handleBackToLanding}
             onBackToAssessments={handleBackToTrackSelect}
             studentName={studentName}
+            profileStudent={studentSession.student}
             theme={theme}
             onToggleTheme={toggleTheme}
-            view="assignment"
             onOpenClipboard={() => setShowClipboardModal(true)}
           />
-          <main id="top">
+          <main id="top" tabIndex={-1}>
             <Hero
               onBackToHome={handleBackToLanding}
               onBackToAssessments={handleBackToTrackSelect}
@@ -486,7 +608,9 @@ export default function App() {
             {/* Cover Page Builder */}
             <section style={{ scrollMarginTop: '6rem' }} id="cover-page-builder-section">
               <div className="wrap">
-                <CoverPageBuilder studentName={studentName} track="html-css" assessmentNumber={selectedAssessment} />
+                <Suspense fallback={pageLoading}>
+                  <CoverPageBuilder studentName={studentName} track="html-css" assessmentNumber={selectedAssessment} />
+                </Suspense>
               </div>
             </section>
 
@@ -596,11 +720,16 @@ export default function App() {
       )}
 
       {/* Global Realtime Online Clipboard Modal */}
-      <OnlineClipboardModal
-        isOpen={showClipboardModal}
-        onClose={() => setShowClipboardModal(false)}
-        studentName={studentName}
-      />
+      {studentSession && (
+        <OnlineClipboardModal
+          isOpen={showClipboardModal}
+          onClose={() => setShowClipboardModal(false)}
+          studentName={studentName}
+          canManageLinks={studentSession.student?.can_manage_links === true}
+          sessionToken={studentSession?.token}
+          onSessionExpired={handleLogout}
+        />
+      )}
     </div>
   );
 }

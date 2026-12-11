@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { getGenAiProjectForStudent, GENAI_PROJECTS } from '../data/genAiProjects';
 import { GENAI_SUBMISSION_FORM_URL } from '../data/classLinks';
+
+const GENAI_PROJECTS = [];
+const getGenAiProjectForStudent = () => null;
 
 const CATEGORY_COLORS = {
   'AI-Powered': { bg: 'rgba(139, 92, 246, 0.12)', border: 'rgba(139, 92, 246, 0.3)', text: '#A78BFA' },
@@ -13,6 +15,7 @@ const CATEGORY_COLORS = {
 
 export default function GitHubGuide({
   onBackToAssignment,
+  backLabel,
   studentName,
   initialTrack = 'assignment',
 }) {
@@ -309,7 +312,7 @@ Write 2 or 3 lines in your own words.`;
               className={`guide-track-switcher-btn ${isGenAi ? 'active' : ''}`}
               onClick={() => setActiveTrack('genai')}
             >
-              <span>Generative AI Project</span>
+              <span>LLM Project</span>
               {project && (
                 <span className="guide-track-badge-mini">
                   #{project.projectNo}
@@ -321,15 +324,15 @@ Write 2 or 3 lines in your own words.`;
               className={`guide-track-switcher-btn ${!isGenAi ? 'active' : ''}`}
               onClick={() => setActiveTrack('assignment')}
             >
-              <span>HTML & CSS Portfolio</span>
+              <span>Frontend Development Portfolio</span>
             </button>
           </div>
         </div>
 
         {/* Hero Section */}
-        <div className="guide-hero" style={{ marginBottom: '2rem' }}>
+        <div key={activeTrack} className="guide-hero motion-reveal" style={{ marginBottom: '2rem' }}>
           <div className="pill" style={{ marginBottom: '1rem', borderColor: isGenAi ? 'var(--color-accent-border)' : undefined }}>
-            <span>{isGenAi ? 'Generative AI · GitHub Repository Guide' : 'Portfolio · GitHub Guide'}</span>
+            <span>{isGenAi ? 'LLM · GitHub Repository Guide' : 'Portfolio · GitHub Guide'}</span>
           </div>
 
           <h1 className="hero-title" style={{ marginBottom: '1rem' }}>
@@ -596,7 +599,7 @@ Write 2 or 3 lines in your own words.`;
 
           {/* Path Content */}
           {activeTab === 'web' ? (
-            <div className="path-steps-list">
+            <div key={activeTab} className="path-steps-list motion-reveal">
               {/* Step 1 */}
               <div className="step-card">
                 <div className="step-badge">1</div>
@@ -696,7 +699,7 @@ Write 2 or 3 lines in your own words.`;
               </div>
             </div>
           ) : (
-            <div className="path-steps-list">
+            <div key={activeTab} className="path-steps-list motion-reveal">
               {/* Step 1 CLI */}
               <div className="step-card">
                 <div className="step-badge">1</div>
@@ -923,9 +926,10 @@ Write 2 or 3 lines in your own words.`;
             </div>
             <div className="checklist-progress-track">
               <div
-                className={`checklist-progress-bar ${totalChecked === 7 ? 'complete' : ''}`}
-                style={{ width: `${progressPercent}%` }}
+                className={`checklist-progress-bar motion-progress-fill ${totalChecked === 7 ? 'complete' : ''}`}
+                style={{ transform: `scaleX(${progressPercent / 100})` }}
                 role="progressbar"
+                aria-label="Submission checklist progress"
                 aria-valuenow={progressPercent}
                 aria-valuemin="0"
                 aria-valuemax="100"
@@ -1086,7 +1090,7 @@ Write 2 or 3 lines in your own words.`;
                 <line x1="19" y1="12" x2="5" y2="12"></line>
                 <polyline points="12 19 5 12 12 5"></polyline>
               </svg>
-              <span>Back to {isGenAi ? 'Gen AI Assignment Project' : 'Portfolio Assignment'}</span>
+              <span>{backLabel}</span>
             </button>
           </div>
         )}
@@ -1095,18 +1099,18 @@ Write 2 or 3 lines in your own words.`;
       {/* Roster Project Switcher Modal */}
       {showRosterPicker && (
         <div
-          className="genai-roster-modal-overlay"
+          className="name-modal-overlay"
           onClick={() => setShowRosterPicker(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="roster-modal-title"
         >
           <div
-            className="genai-roster-modal"
+            className="name-modal-card genai-roster-modal-card"
             onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: '640px' }}
           >
-            <div className="genai-roster-modal-header">
+            <div className="guide-roster-header">
               <div>
                 <h3 id="roster-modal-title" style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>
                   Preview Guide For Another Project
@@ -1117,7 +1121,7 @@ Write 2 or 3 lines in your own words.`;
               </div>
               <button
                 type="button"
-                className="genai-roster-close-btn"
+                className="btn-icon"
                 onClick={() => setShowRosterPicker(false)}
                 aria-label="Close project picker"
               >
@@ -1131,17 +1135,17 @@ Write 2 or 3 lines in your own words.`;
                 placeholder="Search by student name, project title, or category..."
                 value={rosterQuery}
                 onChange={(e) => setRosterQuery(e.target.value)}
-                className="genai-roster-search-input"
+                className="name-input"
                 autoFocus
               />
             </div>
 
-            <div className="genai-roster-list" style={{ maxHeight: '380px', overflowY: 'auto' }}>
+            <div className="genai-modal-roster-list" style={{ maxHeight: '380px', overflowY: 'auto' }}>
               {filteredRoster.map((item) => (
                 <button
                   key={item.sno}
                   type="button"
-                  className={`genai-roster-item ${displayName === item.studentName ? 'is-active' : ''}`}
+                  className={`genai-roster-item-btn ${displayName === item.studentName ? 'is-active-student' : ''}`}
                   onClick={() => {
                     setSelectedStudentOverride(item.studentName);
                     setShowRosterPicker(false);

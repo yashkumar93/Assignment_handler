@@ -27,7 +27,7 @@ export default function Hero({ onBackToHome, onBackToAssessments, studentName, a
                 border: '1px solid var(--color-border-subtle)',
                 background: 'var(--color-bg-surface)',
                 cursor: 'pointer',
-                transition: 'all 140ms ease'
+                transition: 'background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease)'
               }}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -46,7 +46,7 @@ export default function Hero({ onBackToHome, onBackToAssessments, studentName, a
         </div>
 
         <div className="pill" style={{ marginBlockEnd: '1rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span>HTML & CSS Track</span>
+          <span>Frontend Development Track</span>
           {studentName && (
             <>
               <span style={{ opacity: 0.5 }}>·</span>
@@ -54,7 +54,7 @@ export default function Hero({ onBackToHome, onBackToAssessments, studentName, a
             </>
           )}
         </div>
-        <h1 className="hero-title">HTML & CSS Portfolio Assignment</h1>
+        <h1 className="hero-title">Frontend Development Portfolio Assignment</h1>
         <p className="hero-desc">
           The portfolio must be a single-page website built with HTML and CSS. Follow the required structure in this exact order.
         </p>
