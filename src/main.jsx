@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/react';
 import App from './App.jsx';
 import './index.css';
 import './portal.css';
+import './classroom.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

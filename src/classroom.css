@@ -1,0 +1,121 @@
+/* Shared classroom palette and surfaces */
+:root:not(:has(.portal-login-shell)) {
+  --font-display: var(--font-sans);
+  --class-lavender: #c6b9ef;
+  --class-mint: #b8e2d0;
+  --class-yellow: #ffdb65;
+  --class-ink: #241e30;
+  --class-shelf: #e4dcf6;
+  --class-shelf-text: #292036;
+  --color-bg-canvas: #f8f5ee;
+  --color-bg-surface-alt: #efebe3;
+  --color-text-primary: #201f1c;
+  --color-bg-page: var(--color-bg-canvas);
+  --color-bg-muted: var(--color-bg-surface-alt);
+  --radius-lg: 22px;
+}
+:root[data-theme="dark"]:not(:has(.portal-login-shell)) {
+  --class-shelf: #393248;
+  --class-shelf-text: #eee6ff;
+  --color-bg-canvas: #1d1c1a;
+  --color-bg-surface: #302e2b;
+  --color-bg-surface-alt: #393732;
+  --color-border-subtle: #403d38;
+  --color-border-default: #555049;
+  --color-border-strong: #777168;
+  --color-text-primary: #f6f1e8;
+  --color-text-secondary: #ded8cd;
+  --color-text-tertiary: #c0b9ae;
+}
+.portal-header:not(.portal-login-shell .portal-header) :is(.portal-nav-button, .portal-student-badge) { border-radius: 99px; }
+.portal-header:not(.portal-login-shell .portal-header) .portal-brand { font-size: 1.1rem; letter-spacing: -.045em; }
+.classroom-home .classroom-intro {
+  display: grid;
+  align-content: center;
+  min-height: calc(100vh - var(--nav-h) - 1px);
+  min-height: calc(100dvh - var(--nav-h) - 1px);
+  justify-items: center;
+  text-align: center;
+  padding: clamp(2.8rem, 5vw, 5rem) 1.25rem 3rem;
+  background: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+}
+.classroom-intro h1, .course-shelf h2, .instructor-hero h1 {
+  font-family: var(--font-sans);
+  font-weight: 900;
+  letter-spacing: -.062em;
+  line-height: .98;
+}
+.classroom-intro h1 { color: inherit; font-size: clamp(3rem, 7vw, 6.65rem); }
+.classroom-intro p {
+  margin: 1.25rem 0;
+  max-width: 46ch;
+  color: var(--color-text-secondary);
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+}
+.workspace-actions { display: flex; gap: .65rem; justify-content: center; flex-wrap: wrap; margin-top: .5rem; }
+.workspace-secondary-actions { display: flex; gap: .65rem; justify-content: center; flex-wrap: wrap; margin-top: .75rem; }
+.workspace-actions .portal-cover-link { margin: 0; border-radius: 99px; color: #201f1c; }
+.workspace-actions #btn-cover-page-builder { background: #ffda51; color: #201f1c; }
+.workspace-actions #btn-cover-page-builder:hover { background: #ffe273; box-shadow: inset 0 0 0 2px currentColor; }
+.workspace-actions a[href="#student-chat"] { background: #9ccdea; color: #201f1c; }
+.workspace-actions a[href="#student-chat"]:hover { background: #b0daf2; box-shadow: inset 0 0 0 2px currentColor; }
+.workspace-secondary-actions .polls-entry { min-height: 48px; padding: .72rem 1.15rem; }
+.workspace-secondary-actions a[href="#polls"] { background: #b7aae7; color: #201f1c; }
+.workspace-secondary-actions a[href="#polls"]:hover { background: #c7bcf0; box-shadow: inset 0 0 0 2px currentColor; }
+.workspace-secondary-actions a[href="#presentations"] { background: #95d2b3; color: #201f1c; }
+.workspace-secondary-actions a[href="#presentations"]:hover { background: #a8dec2; box-shadow: inset 0 0 0 2px currentColor; }
+.classroom-home .course-shelf { padding: clamp(2.6rem, 6vw, 5rem) 1.25rem; background: var(--class-shelf); color: var(--class-shelf-text); }
+.course-shelf h2 { margin-bottom: 2rem; text-align: center; color: inherit; font-size: clamp(2.4rem, 5vw, 4.5rem); }
+.course-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 66rem; margin: auto; gap: 1rem; }
+.course-tiles .portal-course {
+  border: 4px solid #fff8eb;
+  border-radius: 1.7rem;
+  min-height: 8rem;
+  color: #201f1c;
+  background: #ffe093;
+  box-shadow: 0 5px 0 #372f5030;
+}
+.course-tiles .portal-course:last-child { background: #9bd7bf; }
+.course-tiles .portal-course-label span, .course-tiles svg { color: #37312e; }
+.course-tiles .portal-course-icon { border-radius: 14px; transform: rotate(-4deg); }
+.instructor-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.instructor-stats article:nth-child(n) { grid-column: auto; color: #201f1c; border-radius: 1.5rem; background: #9ccdea; }
+.instructor-stats article:nth-child(2) { background: #b7aae7; }
+.instructor-stats article:nth-child(3) { background: #95d2b3; }
+.instructor-stats article:nth-child(4) { background: #ffda51; }
+.instructor-stats article > span:last-child { color: #322f2b; }
+.instructor-panel { border-radius: 1.55rem; }
+.polls-entry { display: inline-flex; align-items: center; gap: .6rem; white-space: nowrap; width: fit-content; padding: .65rem 1.1rem; border-radius: 99px; background: var(--class-yellow); color: var(--class-ink); font-weight: 700; transition: background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease-out); }
+.polls-entry:hover { box-shadow: inset 0 0 0 2px currentColor; }
+.polls-entry:active { transform: scale(var(--motion-press-scale)); }
+.portal-page-intro h1, .profile-page h1, .guide-hero .hero-title {
+  font-weight: 800;
+  letter-spacing: -.055em;
+}
+.portal-track .portal-page-intro {
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-radius: var(--radius-lg);
+  background: var(--class-shelf);
+}
+.portal-track .portal-page-intro :is(h1, p) { color: var(--class-shelf-text); }
+.portal-track-sections { gap: 1rem; }
+.portal-assessments h2 { background: var(--class-lavender); color: var(--class-ink); }
+.portal-assessments:nth-child(2) h2 { background: var(--class-mint); }
+.portal-assessment-status, .portal-track .portal-inline-action { border-radius: 99px; }
+.portal-track .portal-inline-action { background: var(--class-yellow); color: var(--class-ink); padding: .75rem 1.1rem; }
+.study-chat header { background: var(--class-shelf); color: var(--class-shelf-text); }
+@media (max-width: 760px) {
+  .instructor-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .course-tiles { grid-template-columns: 1fr; }
+  .course-tiles .portal-course { min-height: 6rem; }
+}
+@media (max-width: 400px) {
+  .portal-header-inner:not(.portal-login-shell *) { padding-inline: .6rem; gap: .25rem; }
+  .portal-nav-actions:not(.portal-login-shell *) { gap: .2rem; }
+  .workspace-actions, .workspace-secondary-actions { gap: .45rem; }
+  .workspace-actions .portal-cover-link { padding-inline: .85rem; }
+}
+@media (max-width: 560px) {
+  .classroom-home { --nav-h: calc(60px + env(safe-area-inset-top, 0px)); }
+}

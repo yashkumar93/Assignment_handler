@@ -11,6 +11,8 @@ import StudyChat from './components/StudyChat';
 import OnlineClipboardModal from './components/OnlineClipboardModal';
 import TrackAssessmentPage from './components/TrackAssessmentPage';
 import LabCoverPageBuilder from './components/LabCoverPageBuilder';
+import InstructorDashboard from './components/InstructorDashboard';
+import usePresentations from './lib/usePresentations';
 import {
   clearStoredStudentSession,
   logoutStudent,
@@ -24,6 +26,8 @@ import {
 
 const ProfilePage = lazy(() => import('./components/ProfilePage'));
 const StudentChat = lazy(() => import('./components/StudentChat'));
+const PollsPage = lazy(() => import('./components/PollsPage'));
+const PresentationsPage = lazy(() => import('./components/PresentationsPage'));
 const GitHubGuide = lazy(() => import('./components/GitHubGuide'));
 const ScreenshotGuide = lazy(() => import('./components/ScreenshotGuide'));
 const GenAiSection = lazy(() => import('./components/GenAiSection'));
@@ -43,7 +47,10 @@ const pageLoading = <div className="wrap portal-page-intro" role="status"><p>Loa
 function resolveRouteFromHash(rawHash = '') {
   const hash = rawHash.replace(/^#/, '').toLowerCase().trim();
   if (hash === 'profile') return { view: 'profile' };
+  if (hash === 'instructor' || hash === 'dashboard') return { view: 'instructor' };
   if (hash === 'student-chat') return { view: 'student-chat' };
+  if (hash === 'polls') return { view: 'polls' };
+  if (hash === 'presentations') return { view: 'presentations' };
   if (!hash) return { view: 'landing' };
   if (hash === 'github-guide') return { view: 'github-guide' };
   if (hash === 'pdf-guide') return { view: 'pdf-guide' };
@@ -211,6 +218,7 @@ export default function App() {
   });
   const [coverReturnTrack, setCoverReturnTrack] = useState(null);
   const appRef = useRef(null);
+  const presentations = usePresentations(studentSession?.token, currentView === 'presentations');
   const previousView = useRef(currentView);
 
   useEffect(() => {
@@ -259,6 +267,13 @@ export default function App() {
     setCoverReturnTrack(currentView.endsWith('-track-select') ? selectedTrack : null);
     setCurrentView('cover-page-builder');
     window.location.hash = 'cover-page-builder';
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleOpenInstructor = () => {
+    if (studentSession?.student?.can_manage_links !== true) return;
+    setCurrentView('instructor');
+    window.location.hash = 'instructor';
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
@@ -383,13 +398,24 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
         />
-      ) : currentView === 'student-chat' ? (
+      ) : currentView === 'presentations' ? (
         <>
           <Navbar onBackToHome={handleBackToLanding} onBackToAssignment={handleBackToLanding}
             backLabel="Workspace" studentName={studentName} profileStudent={studentSession.student}
             theme={theme} onToggleTheme={toggleTheme} />
           <Suspense fallback={pageLoading}>
-            <StudentChat key={studentSession.token} session={studentSession} onExpired={handleLogout} />
+            <PresentationsPage key={studentSession.token} session={studentSession} {...presentations} />
+          </Suspense>
+        </>
+      ) : currentView === 'student-chat' || currentView === 'polls' ? (
+        <>
+          <Navbar onBackToHome={handleBackToLanding} onBackToAssignment={handleBackToLanding}
+            backLabel="Workspace" studentName={studentName} profileStudent={studentSession.student}
+            theme={theme} onToggleTheme={toggleTheme} />
+          <Suspense fallback={pageLoading}>
+            {currentView === 'polls'
+              ? <PollsPage key={studentSession.token} session={studentSession} onExpired={handleLogout} />
+              : <StudentChat key={studentSession.token} session={studentSession} onExpired={handleLogout} />}
           </Suspense>
         </>
       ) : currentView === 'profile' ? (
@@ -407,6 +433,14 @@ export default function App() {
               }} />
           </Suspense>
         </>
+      ) : currentView === 'instructor' ? (
+        <>
+          <Navbar onBackToHome={handleBackToLanding} backLabel="Workspace" studentName={studentName}
+            profileStudent={studentSession.student} theme={theme} onToggleTheme={toggleTheme}
+            canManageLinks={studentSession.student?.can_manage_links === true}
+            onOpenInstructor={handleOpenInstructor} />
+          <InstructorDashboard session={studentSession} onLogout={handleLogout} />
+        </>
       ) : currentView === 'landing' ? (
         <LandingPage
           onSelectTrack={handleSelectTrack}
@@ -418,6 +452,8 @@ export default function App() {
           onSessionExpired={handleLogout}
           theme={theme}
           onToggleTheme={toggleTheme}
+          canManageLinks={studentSession.student?.can_manage_links === true}
+          onOpenInstructor={handleOpenInstructor}
         />
       ) : currentView === 'cover-page-builder' ? (
         <>
@@ -732,8 +768,8 @@ export default function App() {
       )}
 
       {/* Global Realtime Online Clipboard Modal */}
-      {studentSession && currentView !== 'student-chat' && !showClipboardModal && <StudyChat key={studentSession.token} token={studentSession.token} />}
-      {studentSession && (
+      {studentSession && !['student-chat','presentations'].includes(currentView) && !showClipboardModal && <StudyChat key={studentSession.token} token={studentSession.token} />}
+      {studentSession && currentView !== 'presentations' && (
         <OnlineClipboardModal
           isOpen={showClipboardModal}
           onClose={() => setShowClipboardModal(false)}

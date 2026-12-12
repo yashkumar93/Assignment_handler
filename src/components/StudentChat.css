@@ -3,11 +3,11 @@
 .room-pins summary, .room-pin { cursor: pointer; }
 .room-pin { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; }
 .room-pin:hover, .room-pin[aria-pressed=true] { background: var(--color-bg-surface-alt); color: var(--color-text-primary); }
-.room-heading { display: flex; gap: 1rem; align-items: center; padding: 1.2rem clamp(1rem, 3vw, 2rem); background: #302445; color: #fff; }
-.room-heading > svg { flex: none; color: #e3ccff; }
-.room-heading h1 { font: 400 clamp(1.7rem, 4vw, 2.4rem)/1.1 var(--font-display); }
+.room-heading { display: flex; gap: 1rem; align-items: center; padding: 1.2rem clamp(1rem, 3vw, 2rem); background: var(--class-shelf); color: var(--class-shelf-text); }
+.room-heading > svg { flex: none; }
+.room-heading h1 { color: inherit; font: 800 clamp(1.7rem, 4vw, 2.4rem)/1.1 var(--font-display); letter-spacing: -.05em; }
 .room-heading p, .room-empty { font-size: .9rem; }
-.room-heading p { color: #e4daee; margin-top: .3rem; }
+.room-heading p { color: inherit; margin-top: .3rem; }
 .room-feed { overflow: auto; flex: 1; padding: clamp(.85rem, 3vw, 1.8rem); display: flex; flex-direction: column; gap: .9rem; overscroll-behavior: contain; }
 .room-empty { margin: auto; text-align: center; color: var(--color-text-secondary); }
 .room-message { align-self: flex-start; max-width: 87%; min-width: 0; }
@@ -15,10 +15,10 @@
 .room-message header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; font-size: .8rem; overflow-wrap: anywhere; }
 .room-message time { color: var(--color-text-secondary); font-size: .72rem; }
 .room-message p { margin-top: .2rem; border-radius: .15rem .9rem .9rem .9rem; background: var(--color-bg-surface-alt); padding: .6rem .9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
-.room-message[data-own=true] p { background: #ded1f2; color: #302445; border-radius: .9rem .15rem .9rem .9rem; }
+.room-message[data-own=true] p { background: var(--class-mint); color: var(--class-ink); border-radius: .9rem .15rem .9rem .9rem; }
 .room-compose { display: flex; align-items: center; gap: .6rem; border-top: 1px solid var(--color-border-default); padding: .75rem 1rem; }
 .room-compose input { flex: 1; min-width: 0; color: inherit; background: var(--color-bg-canvas); padding: .75rem; border-radius: .65rem; font-size: 1rem; }
-.room-compose button { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%; background: var(--color-accent-solid); color: var(--color-accent-solid-text); cursor: pointer; }
+.room-compose button { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%; background: var(--class-yellow); color: var(--class-ink); cursor: pointer; }
 .room-compose button:disabled { opacity: .5; }
 @media (max-width: 600px) {
   .room-page { width: 100%; height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)); margin: 0; border: 0; border-radius: 0; }

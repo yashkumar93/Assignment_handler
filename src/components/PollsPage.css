@@ -1,0 +1,15 @@
+.polls-page { padding-block: clamp(2rem, 5vw, 4rem); }
+.poll-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; align-items: start; }
+.poll-card, .poll-composer { padding: 1.4rem; border-radius: var(--radius-lg); background: var(--color-bg-surface); border: 1px solid var(--color-border-default); overflow-wrap: anywhere; }
+.poll-composer { margin-bottom: 1rem; background: var(--class-shelf); color: var(--class-shelf-text); }
+.poll-composer summary { font-weight: 700; cursor: pointer; }
+.polls-page form, .poll-composer label { display: grid; gap: .5rem; }
+.polls-page form { margin-top: 1rem; gap: .9rem; }
+.poll-composer :is(input, textarea) { width: 100%; background: var(--color-bg-surface); color: var(--color-text-primary); padding: .65rem; border: 1px solid var(--color-border-default); border-radius: .6rem; }
+.poll-card h2 { font-size: 1.4rem; }
+.poll-card fieldset { border: 0; }
+.poll-choice { display: flex; align-items: center; gap: .7rem; padding: .75rem; margin-top: .4rem; background: var(--color-bg-surface-alt); border-radius: .6rem; }
+.poll-choice span { flex: 1; min-width: 0; }
+.polls-page form button { width: fit-content; padding: .65rem 1.1rem; border-radius: 99px; background: var(--class-yellow); color: var(--class-ink); font-weight: 700; cursor: pointer; }
+.polls-page button:disabled { opacity: .55; cursor: default; }
+.polls-page > p:not(:empty) { margin-block: .85rem; }

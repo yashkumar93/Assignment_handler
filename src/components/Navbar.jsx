@@ -1,6 +1,6 @@
 import React from 'react';
 import StudentAvatar from './StudentAvatar';
-import { ArrowLeft, Clipboard, Moon, Sun, User } from 'lucide-react';
+import { ArrowLeft, Clipboard, LayoutDashboard, Moon, Sun, User } from 'lucide-react';
 
 export default function Navbar({
   onBackToHome,
@@ -14,6 +14,8 @@ export default function Navbar({
   onOpenClipboard,
   clipboardCount = 0,
   hasNewDrop = false,
+  canManageLinks = false,
+  onOpenInstructor,
 }) {
   const themeLabel = theme === 'dark' ? 'Use light theme' : 'Use dark theme';
   const ThemeIcon = theme === 'dark' ? Sun : Moon;
@@ -54,6 +56,12 @@ export default function Navbar({
               {(clipboardCount > 0 || hasNewDrop) && (
                 <span className="portal-clipboard-count" data-new-drop={hasNewDrop || undefined} aria-hidden="true">{clipboardCount || ''}</span>
               )}
+            </button>
+          )}
+          {canManageLinks && onOpenInstructor && (
+            <button type="button" className="portal-nav-button" onClick={onOpenInstructor} aria-label="Open instructor dashboard" title="Instructor dashboard">
+              <LayoutDashboard size={17} aria-hidden="true" />
+              <span className="portal-nav-label">Dashboard</span>
             </button>
           )}
         </div>

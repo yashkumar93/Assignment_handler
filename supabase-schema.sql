@@ -179,21 +179,21 @@ REVOKE ALL ON private.class_link_instructor FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION private.can_manage_links(p_student_id bigint)
 RETURNS boolean
 LANGUAGE sql STABLE
-AS $
+AS $$
   SELECT EXISTS (SELECT 1 FROM private.class_link_instructor WHERE student_id = p_student_id);
-$;
+$$;
 REVOKE ALL ON FUNCTION private.can_manage_links(bigint) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION private.require_link_instructor(p_session_token text)
 RETURNS void
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   IF NOT private.can_manage_links(private.require_valid_student_session(p_session_token)) THEN
     RAISE EXCEPTION 'Only the instructor can manage class links.' USING ERRCODE = 'P0001';
   END IF;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION private.require_link_instructor(text) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.get_class_links(p_session_token text)
@@ -461,14 +461,14 @@ CREATE OR REPLACE FUNCTION public.record_student_activity(p_session_token text, 
 RETURNS timestamptz
 LANGUAGE sql SECURITY DEFINER
 SET search_path = pg_catalog
-AS $
+AS $$
   UPDATE private.student_sessions ss
   SET expires_at = greatest(ss.expires_at, least(now(), p_active_at) + interval '30 minutes')
   FROM public.students s
   WHERE ss.token_hash = encode(extensions.digest(convert_to(p_session_token, 'UTF8'), 'sha256'), 'hex')
     AND ss.student_id = s.id AND s.is_active AND ss.expires_at > now()
   RETURNING ss.expires_at;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.record_student_activity(text, timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.record_student_activity(text, timestamptz) TO anon, authenticated;
 
@@ -598,15 +598,16 @@ CREATE TABLE IF NOT EXISTS private.student_chat_messages (
   UNIQUE (author_id, request_id)
 );
 REVOKE ALL ON private.student_chat_messages FROM PUBLIC, anon, authenticated;
+ALTER TABLE private.student_chat_messages ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false;
 
 CREATE OR REPLACE FUNCTION public.read_student_chat(p_session_token text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 BEGIN
   PERFORM private.require_valid_student_session(p_session_token);
   RETURN (SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY m.id), '[]'::jsonb)
-    FROM (SELECT c.id, c.author_id, s.username, c.body, c.created_at
+    FROM (SELECT c.id, c.author_id, s.username, c.body, c.created_at, c.pinned
       FROM private.student_chat_messages c JOIN public.students s ON s.id = c.author_id
-      ORDER BY c.id DESC LIMIT 100) m);
+      WHERE c.pinned OR c.id IN (SELECT id FROM private.student_chat_messages ORDER BY id DESC LIMIT 100)) m);
 END;
 $$;
 
@@ -622,3 +623,341 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.read_student_chat(text), public.post_student_chat(text,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.read_student_chat(text), public.post_student_chat(text,text,uuid) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.pin_student_chat(p_session_token text, p_id bigint, p_pinned boolean)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM private.require_valid_student_session(p_session_token);
+  UPDATE private.student_chat_messages SET pinned = p_pinned WHERE id = p_id;
+END;
+$$;
+
+CREATE TABLE IF NOT EXISTS private.study_usage (
+  student_id bigint PRIMARY KEY REFERENCES public.students(id) ON DELETE CASCADE,
+  minute timestamptz NOT NULL,
+  requests integer NOT NULL
+);
+REVOKE ALL ON private.study_usage FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.reserve_study_question(p_session_token text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  INSERT INTO private.study_usage AS usage VALUES (
+    private.require_valid_student_session(p_session_token), date_trunc('minute', now()), 1
+  ) ON CONFLICT (student_id) DO UPDATE SET minute = excluded.minute,
+    requests = CASE WHEN usage.minute = excluded.minute THEN usage.requests + 1 ELSE 1 END
+    WHERE usage.minute < excluded.minute OR usage.requests < 8;
+  RETURN FOUND;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.pin_student_chat(text,bigint,boolean), public.reserve_study_question(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.pin_student_chat(text,bigint,boolean), public.reserve_study_question(text) TO anon, authenticated;
+
+-- 8. INSTRUCTOR DASHBOARD & MANUAL ASSESSMENTS
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS private.assessments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 160),
+  track text NOT NULL DEFAULT 'Frontend Development',
+  assessment_type text NOT NULL DEFAULT 'theory',
+  description text NOT NULL DEFAULT '',
+  instructions text NOT NULL DEFAULT '',
+  resource_url text NOT NULL DEFAULT '',
+  due_at timestamptz,
+  points integer NOT NULL DEFAULT 100 CHECK (points BETWEEN 1 AND 1000),
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+  created_by bigint NOT NULL REFERENCES public.students(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE private.assessments ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.assessments FROM PUBLIC, anon, authenticated;
+DROP POLICY IF EXISTS "Deny all access to assessments" ON private.assessments;
+CREATE POLICY "Deny all access to assessments"
+  ON private.assessments FOR ALL TO public USING (false) WITH CHECK (false);
+
+CREATE OR REPLACE FUNCTION public.get_instructor_dashboard(p_session_token text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, private, extensions, pg_catalog
+AS $$
+DECLARE
+  instructor_id bigint;
+  student_rows jsonb;
+  assessment_rows jsonb;
+  link_count integer;
+BEGIN
+  instructor_id := private.require_valid_student_session(p_session_token);
+  IF NOT private.can_manage_links(instructor_id) THEN
+    RAISE EXCEPTION 'Only the instructor can view the dashboard.' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.created_at DESC), '[]'::jsonb)
+  INTO student_rows
+  FROM (
+    SELECT id, username, roll_number, is_active, last_login_at, created_at
+    FROM public.students
+    ORDER BY created_at DESC
+  ) s;
+
+  SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.updated_at DESC), '[]'::jsonb)
+  INTO assessment_rows
+  FROM private.assessments a;
+
+  SELECT count(*)::integer INTO link_count FROM public.class_links;
+
+  RETURN jsonb_build_object(
+    'instructor', (SELECT jsonb_build_object('id', id, 'username', username)
+                   FROM public.students WHERE id = instructor_id),
+    'students', student_rows,
+    'assessments', assessment_rows,
+    'resource_count', link_count
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.create_instructor_assessment(
+  p_session_token text, p_assessment jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, private, extensions, pg_catalog
+AS $$
+DECLARE
+  instructor_id bigint;
+  created_row private.assessments;
+  title_value text := btrim(coalesce(p_assessment->>'title', ''));
+  points_value integer := coalesce(nullif(p_assessment->>'points', '')::integer, 100);
+  status_value text := coalesce(nullif(p_assessment->>'status', ''), 'draft');
+BEGIN
+  instructor_id := private.require_valid_student_session(p_session_token);
+  IF NOT private.can_manage_links(instructor_id) THEN
+    RAISE EXCEPTION 'Only the instructor can create assessments.' USING ERRCODE = 'P0001';
+  END IF;
+  IF title_value = '' OR length(title_value) > 160 THEN
+    RAISE EXCEPTION 'Assessment title is required.' USING ERRCODE = '22023';
+  END IF;
+  IF points_value < 1 OR points_value > 1000 THEN
+    RAISE EXCEPTION 'Points must be between 1 and 1000.' USING ERRCODE = '22023';
+  END IF;
+  IF status_value NOT IN ('draft', 'published') THEN
+    RAISE EXCEPTION 'Assessment status is invalid.' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO private.assessments (
+    title, track, assessment_type, description, instructions, resource_url,
+    due_at, points, status, created_by
+  ) VALUES (
+    title_value,
+    coalesce(nullif(btrim(p_assessment->>'track'), ''), 'Frontend Development'),
+    coalesce(nullif(btrim(p_assessment->>'assessment_type'), ''), 'theory'),
+    coalesce(p_assessment->>'description', ''),
+    coalesce(p_assessment->>'instructions', ''),
+    coalesce(p_assessment->>'resource_url', ''),
+    nullif(p_assessment->>'due_at', '')::timestamptz,
+    points_value,
+    status_value,
+    instructor_id
+  ) RETURNING * INTO created_row;
+
+  RETURN to_jsonb(created_row);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_instructor_dashboard(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_instructor_dashboard(text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_instructor_assessment(text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.create_instructor_assessment(text, jsonb) TO anon, authenticated;
+
+-- Timed class polls. Existing installations can run this section on its own.
+CREATE TABLE IF NOT EXISTS private.class_polls (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  question text NOT NULL CHECK (length(question) BETWEEN 1 AND 240),
+  choices text[] NOT NULL CHECK (cardinality(choices) BETWEEN 2 AND 8),
+  closes_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS private.class_poll_votes (
+  poll_id uuid NOT NULL REFERENCES private.class_polls(id) ON DELETE CASCADE,
+  student_id bigint NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
+  choice integer NOT NULL CHECK (choice BETWEEN 1 AND 8),
+  PRIMARY KEY (poll_id, student_id)
+);
+REVOKE ALL ON private.class_polls, private.class_poll_votes FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.create_class_poll(
+  p_session_token text, p_question text, p_choices text[], p_minutes integer
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  labels text[];
+BEGIN
+  PERFORM private.require_link_instructor(p_session_token);
+  SELECT array_agg(btrim(label) ORDER BY pos) INTO labels
+    FROM unnest(p_choices) WITH ORDINALITY AS options(label, pos);
+  IF coalesce(length(btrim(p_question)), 0) NOT BETWEEN 1 AND 240
+    OR coalesce(cardinality(labels), 0) NOT BETWEEN 2 AND 8
+    OR EXISTS (SELECT FROM unnest(labels) x WHERE coalesce(length(x), 0) NOT BETWEEN 1 AND 100)
+    OR cardinality(labels) <> (SELECT count(DISTINCT lower(x)) FROM unnest(labels) x)
+    OR coalesce(p_minutes, 0) NOT BETWEEN 1 AND 10080 THEN
+    RAISE EXCEPTION 'Check the question, distinct choices, and duration.';
+  END IF;
+  INSERT INTO private.class_polls(question, choices, closes_at)
+    VALUES (btrim(p_question), labels, clock_timestamp() + make_interval(mins => p_minutes));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.vote_class_poll(p_session_token text, p_poll_id uuid, p_choice integer)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  voter bigint := private.require_valid_student_session(p_session_token);
+BEGIN
+  INSERT INTO private.class_poll_votes(poll_id, student_id, choice)
+    SELECT id, voter, p_choice FROM private.class_polls
+    WHERE id = p_poll_id AND closes_at > clock_timestamp() AND p_choice BETWEEN 1 AND cardinality(choices)
+    ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Vote unavailable. The poll may have closed or your vote was already recorded.';
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.read_class_polls(p_session_token text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  viewer bigint := private.require_valid_student_session(p_session_token);
+  checked_at timestamptz := clock_timestamp();
+BEGIN
+  RETURN jsonb_build_object('server_time', checked_at, 'polls', (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id', p.id, 'question', p.question, 'choices', p.choices, 'closes_at', p.closes_at,
+      'my_choice', v.choice,
+      'results', CASE WHEN p.closes_at <= checked_at THEN (
+        SELECT jsonb_agg(coalesce(t.votes, 0) ORDER BY i)
+        FROM generate_subscripts(p.choices, 1) i
+        LEFT JOIN (SELECT choice, count(*) AS votes FROM private.class_poll_votes
+                   WHERE poll_id = p.id GROUP BY choice) t ON t.choice = i
+      ) END
+    ) ORDER BY p.created_at DESC), '[]'::jsonb)
+    FROM private.class_polls p LEFT JOIN private.class_poll_votes v
+      ON v.poll_id = p.id AND v.student_id = viewer
+  ));
+END;
+$$;
+REVOKE ALL ON FUNCTION public.create_class_poll(text,text,text[],integer),
+  public.vote_class_poll(text,uuid,integer), public.read_class_polls(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.create_class_poll(text,text,text[],integer),
+  public.vote_class_poll(text,uuid,integer), public.read_class_polls(text) TO anon, authenticated;
+
+-- Live presentation rating. Run this section on an existing portal database.
+CREATE TABLE IF NOT EXISTS private.presentation_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  class_id text NOT NULL DEFAULT 'shared' CHECK (class_id = 'shared'),
+  presenter_id bigint NOT NULL REFERENCES public.students(id),
+  title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 150),
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','live','closed')),
+  created_by bigint NOT NULL REFERENCES public.students(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  started_at timestamptz,
+  closed_at timestamptz,
+  graph_topic uuid NOT NULL DEFAULT gen_random_uuid()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_live_presentation_per_class
+  ON private.presentation_events(class_id) WHERE status = 'live';
+CREATE TABLE IF NOT EXISTS private.presentation_ratings (
+  event_id uuid NOT NULL REFERENCES private.presentation_events(id),
+  rater_id bigint NOT NULL REFERENCES public.students(id),
+  score smallint NOT NULL CHECK (score BETWEEN 1 AND 5),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(event_id,rater_id)
+);
+REVOKE ALL ON private.presentation_events, private.presentation_ratings FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.manage_presentation(
+  p_session_token text, p_action text, p_id uuid DEFAULT NULL,
+  p_presenter bigint DEFAULT NULL, p_title text DEFAULT NULL
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  actor bigint := private.require_valid_student_session(p_session_token);
+BEGIN
+  IF NOT private.can_manage_links(actor) THEN RAISE EXCEPTION 'Instructor access required.'; END IF;
+  IF p_action IN ('create','edit') THEN
+    IF coalesce(length(btrim(p_title)),0) NOT BETWEEN 1 AND 150 OR NOT EXISTS (
+      SELECT FROM public.students WHERE id=p_presenter AND is_active AND id<>actor
+    ) THEN RAISE EXCEPTION 'Choose an active presenter and a title of up to 150 characters.'; END IF;
+  END IF;
+  CASE p_action
+    WHEN 'create' THEN
+      INSERT INTO private.presentation_events(presenter_id,title,created_by) VALUES(p_presenter,btrim(p_title),actor);
+    WHEN 'edit' THEN
+      UPDATE private.presentation_events SET presenter_id=p_presenter,title=btrim(p_title) WHERE id=p_id AND status='draft';
+    WHEN 'delete' THEN
+      DELETE FROM private.presentation_events WHERE id=p_id AND status='draft';
+    WHEN 'start' THEN
+      UPDATE private.presentation_events e SET status='live',started_at=clock_timestamp()
+      WHERE id=p_id AND status='draft' AND EXISTS (
+        SELECT FROM public.students s WHERE s.id=e.presenter_id AND s.is_active AND s.id<>actor);
+    WHEN 'close' THEN
+      UPDATE private.presentation_events SET status='closed',closed_at=clock_timestamp() WHERE id=p_id AND status='live';
+    ELSE RAISE EXCEPTION 'Unknown presentation action.';
+  END CASE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'The event or presenter has changed. Refresh and try again.'; END IF;
+  IF p_action IN ('start','close') THEN
+    PERFORM realtime.send('{}'::jsonb,'refresh','presentation-class',false);
+  END IF;
+EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION 'Close the current live rating first.';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.rate_presentation(p_session_token text,p_id uuid,p_score integer)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  actor bigint := private.require_valid_student_session(p_session_token);
+  live private.presentation_events;
+BEGIN
+  -- Compatible across voters; closing must wait for in-flight submissions.
+  SELECT * INTO live FROM private.presentation_events WHERE id=p_id AND status='live' FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Rating has closed.'; END IF;
+  IF actor=live.presenter_id OR private.can_manage_links(actor) THEN RAISE EXCEPTION 'Only audience students can rate.'; END IF;
+  IF coalesce(p_score,0) NOT BETWEEN 1 AND 5 THEN RAISE EXCEPTION 'Choose a whole mark from 1 to 5.'; END IF;
+  INSERT INTO private.presentation_ratings(event_id,rater_id,score) VALUES(p_id,actor,p_score)
+  ON CONFLICT(event_id,rater_id) DO UPDATE SET score=excluded.score,updated_at=clock_timestamp();
+  PERFORM realtime.send('{}'::jsonb,'refresh',live.graph_topic::text,false);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.read_presentations(p_session_token text,p_details boolean DEFAULT true)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  actor bigint := private.require_valid_student_session(p_session_token);
+  instructor boolean := private.can_manage_links(actor);
+  live_id uuid;
+BEGIN
+  SELECT id INTO live_id FROM private.presentation_events WHERE status='live';
+  IF NOT p_details THEN RETURN jsonb_build_object('live_id',live_id); END IF;
+  RETURN jsonb_build_object('live_id',live_id,'instructor',instructor,
+    'roster',CASE WHEN instructor THEN (SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id',id,'name',username,'roll',roll_number) ORDER BY username,id),'[]'::jsonb)
+      FROM public.students WHERE is_active AND id<>actor) END,
+    'events',(SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id',e.id,'presenter_id',e.presenter_id,'presenter',s.username,'title',e.title,'status',e.status,
+      'closed_at',e.closed_at,'mine',CASE WHEN e.status='live' THEN (SELECT score FROM private.presentation_ratings
+        WHERE event_id=e.id AND rater_id=actor) END,
+      'average',CASE WHEN instructor OR e.status='closed' THEN totals.average END,
+      'submitted',CASE WHEN instructor OR e.status='closed' THEN totals.n END,
+      'eligible',CASE WHEN instructor AND e.status='live' THEN (SELECT count(*) FROM public.students
+        WHERE is_active AND id NOT IN (actor,e.presenter_id)) END,
+      'graph_topic',CASE WHEN instructor AND e.status='live' THEN e.graph_topic END,
+      'bars',CASE WHEN instructor AND e.status='live' THEN totals.bars END
+    ) ORDER BY coalesce(e.closed_at,e.started_at,e.created_at) DESC),'[]'::jsonb)
+    FROM private.presentation_events e JOIN public.students s ON s.id=e.presenter_id
+    LEFT JOIN LATERAL (SELECT round(avg(score),2) average,count(*) n,
+      ARRAY[count(*) FILTER(WHERE score=1),count(*) FILTER(WHERE score=2),count(*) FILTER(WHERE score=3),
+            count(*) FILTER(WHERE score=4),count(*) FILTER(WHERE score=5)] bars
+      FROM private.presentation_ratings WHERE event_id=e.id AND (instructor OR e.status='closed')) totals ON true
+    WHERE instructor OR e.status<>'draft'));
+END;
+$$;
+REVOKE ALL ON FUNCTION public.manage_presentation(text,text,uuid,bigint,text),
+ public.rate_presentation(text,uuid,integer), public.read_presentations(text,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.manage_presentation(text,text,uuid,bigint,text),
+ public.rate_presentation(text,uuid,integer), public.read_presentations(text,boolean) TO anon, authenticated;

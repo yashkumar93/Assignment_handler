@@ -1,19 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MessagesSquare, Pin, PinOff, Send } from 'lucide-react';
 import './StudentChat.css';
+import { callSessionRpc, isStudentAuthError } from '../lib/supabase';
 
 const timestamp = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 async function roomAction(token, payload) {
-  try {
-    const response = await fetch('/api/room', { method: 'POST', headers: {
-      Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
-    }, body: JSON.stringify(payload) });
-    if (!response.headers.get('content-type')?.includes('application/json')) {
-      return { error: true, data: { message: 'The room API returned a non-JSON response (HTTP ' + response.status + '). Check the deployed Worker route.' } };
-    }
-    return { data: await response.json(), status: response.status, error: !response.ok };
-  } catch { return { error: true }; }
+  const calls = {
+    read: ['read_student_chat', {}],
+    send: ['post_student_chat', { p_body: payload.body, p_request_id: payload.requestId }],
+    pin: ['pin_student_chat', { p_id: payload.id, p_pinned: payload.pinned }],
+  };
+  const [name, args] = calls[payload.action];
+  const { data, error } = await callSessionRpc(name, args, token);
+  return { data: error ? { message: error.code === 'PGRST202' ? 'The student chat database setup is pending.' : 'Could not reach student chat.' } : data,
+    status: isStudentAuthError(error) ? 401 : undefined, error };
 }
 
 export default function StudentChat({ session, onExpired }) {

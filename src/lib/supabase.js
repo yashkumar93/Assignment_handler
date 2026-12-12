@@ -441,3 +441,30 @@ export async function logoutStudent(sessionToken) {
     console.warn('Logout revoke warning:', err);
   }
 }
+
+/* ============================================================================
+   INSTRUCTOR DASHBOARD
+   ============================================================================ */
+
+export async function fetchInstructorDashboard(sessionToken) {
+  const { data, error } = await callSessionRpc('get_instructor_dashboard', {}, sessionToken);
+  if (error) return { data: null, error };
+  return {
+    data: {
+      instructor: data?.instructor || null,
+      students: Array.isArray(data?.students) ? data.students : [],
+      assessments: Array.isArray(data?.assessments) ? data.assessments : [],
+      resourceCount: Number(data?.resource_count || 0),
+    },
+    error: null,
+  };
+}
+
+export async function createInstructorAssessment(assessment, sessionToken) {
+  const { data, error } = await callSessionRpc(
+    'create_instructor_assessment',
+    { p_assessment: assessment },
+    sessionToken
+  );
+  return { data, error };
+}

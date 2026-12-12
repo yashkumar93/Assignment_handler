@@ -1,10 +1,10 @@
 # Assignment_handler
 
-## Study chat on Cloudflare Workers
+## Vercel and Supabase
 
-For local development, use Node 24 and `npm run dev`. Student chat persists in a local SQLite file under `.wrangler/local`. Students connected to the same dev server share that room. A deployed Worker uses the shared `ROOM` Durable Object. Both verify student sessions against Supabase. For local AI inference, set `CLOUDFLARE_ACCOUNT_ID` and a Workers AI-enabled `CLOUDFLARE_API_TOKEN` in the ignored `.env`, then restart Vite. Only the dev server reads these credentials.
+Use Vercel's Vite preset with the repository root, build command `npm run build`, and output `dist`. The study assistant is a Node function at `api/chat.js`. Both local Vite and Vercel use the same handler. Set the variables in `.env.example` in the Vercel project. Keep the AI Gateway key server-side.
 
-The Worker serves the Vite build and handles same-origin POST requests to `/api/chat`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for both the Vite build and the Worker runtime using the same Supabase project. Use the existing Worker service name in `wrangler.jsonc` when deploying to an existing site. The config declares the Workers AI and per-student rate-limit bindings. Deploy with `npx wrangler deploy` from an authenticated Cloudflare environment. To exercise the API locally, use Wrangler dev with the same runtime variables and access to Workers AI.
+Apply `supabase-schema.sql` in the target Supabase project. Student sessions, profiles, classroom links, shared messages, pins, and the per-student AI request limit use this database. For local development run `npm install` and `npm run dev`.
 
 ## Classroom link posting
 
