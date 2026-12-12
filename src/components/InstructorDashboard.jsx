@@ -97,8 +97,6 @@ export default function InstructorDashboard({ session, onLogout }) {
       </header>
 
       <nav className="instructor-tabs" aria-label="Instructor dashboard sections">
-        <a className="polls-entry" href="#polls">Class polls</a>
-        <a className="polls-entry" href="#presentations">Presentations</a>
         {[
           ['overview', LayoutDashboard, 'Overview'],
           ['assessments', ClipboardList, 'Assessments'],

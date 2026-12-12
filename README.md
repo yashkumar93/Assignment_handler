@@ -2,7 +2,7 @@
 
 ## Vercel and Supabase
 
-Use Vercel's Vite preset with the repository root, build command `npm run build`, and output `dist`. The study assistant is a Node function at `api/chat.js`. Both local Vite and Vercel use the same handler. Set the variables in `.env.example` in the Vercel project. Keep the AI Gateway key server-side.
+Use Vercel's Vite preset with the repository root, build command `npm run build`, and output `dist`. The study assistant uses Groq through the Node function at `api/chat.js`. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and the server-only `GROQ_API_KEY` in the Vercel project and redeploy after changing them. For local development, set the same variables in `.env.local` and restart Vite.
 
 Apply `supabase-schema.sql` in the target Supabase project. Student sessions, profiles, classroom links, shared messages, pins, and the per-student AI request limit use this database. For local development run `npm install` and `npm run dev`.
 

@@ -32,7 +32,7 @@ function DraftForm({ event, roster, save, cancel, busy }) {
     <h2>{event ? 'Edit draft' : 'Create event'}</h2>
     <label>Class<select><option>Shared class</option></select></label>
     <label>Presenter<select required value={presenter} onChange={e => setPresenter(e.target.value)}>
-      <option value="">{roster.length ? 'Choose a student' : 'No matching students'}</option>
+      <option value="">{roster.length ? 'Choose a student' : 'No eligible students'}</option>
       {roster.map(p => <option key={p.id} value={p.id}>{personLabel(p)}</option>)}
     </select></label>
     <label>Presentation title<input value={title} onChange={e => setTitle(e.target.value)} maxLength={150} required /></label>
