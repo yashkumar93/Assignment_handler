@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3, BookOpen, Check, ChevronRight, ClipboardList, Clock3,
   FilePlus2, GraduationCap, LayoutDashboard, LoaderCircle, Plus, Search,
-  Users, X,
+  Users, X, ListChecks,
 } from 'lucide-react';
 import {
   createInstructorAssessment,
@@ -101,8 +101,9 @@ export default function InstructorDashboard({ session, onLogout }) {
           ['overview', LayoutDashboard, 'Overview'],
           ['assessments', ClipboardList, 'Assessments'],
           ['students', Users, 'Students'],
+          ['quizzes', ListChecks, 'Quizzes'],
         ].map(([id, Icon, label]) => (
-          <button type="button" key={id} className={activeTab === id ? 'is-active' : ''} onClick={() => setActiveTab(id)}>
+          <button type="button" key={id} className={activeTab === id ? 'is-active' : ''} onClick={() => id === 'quizzes' ? window.location.hash = 'quizzes' : setActiveTab(id)}>
             <Icon size={17} /> {label}
           </button>
         ))}

@@ -1,0 +1,224 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Download } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { formatDate, quizRpc } from '../lib/quiz';
+
+function status(s) {
+  return s.reason || (!s.attempt ? 'Not started' : s.offline ? 'Connection lost' : 'In progress');
+}
+function download(students) {
+  const rows = [
+    ['Student', 'Roll number', 'Status', 'Answered', 'Violations', 'Marks', 'Submitted at'],
+    ...students.map((s) => [s.name, s.roll, status(s), s.answered, s.violations, s.score, s.submitted]),
+  ];
+  const csv = rows
+    .map((row) =>
+      row
+        .map((value) => {
+          const text = String(value ?? '').replaceAll('"', '""');
+          return '"' + (typeof value === 'string' && /^\s*[=+@-]/.test(text) ? "'" : '') + text + '"';
+        })
+        .join(','),
+    )
+    .join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  link.download = 'quiz-marks.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function Review({ row, save }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function submit(e) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      await save({
+        student: row.student,
+        minutes: Number(form.get('minutes')),
+        reason: form.get('reason'),
+      });
+      setMessage('Saved to the audit log.');
+    } catch (e) {
+      setMessage(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="q-columns">
+      <section className="q-paper">
+        <h2>{row.name}</h2>
+        <p>
+          {status(row)} · {row.answered} answered · {row.violations || 0} counted{' '}
+          {row.violations === 1 ? 'violation' : 'violations'}
+        </p>
+        {row.deadline && (
+          <p>
+            Deadline {formatDate(row.deadline)} · Last seen {formatDate(row.last_seen)}
+          </p>
+        )}
+        <h3>Event timeline</h3>
+        {row.events?.length ? (
+          row.events.map((event, i) => (
+            <p key={i}>
+              {new Date(event.logged).toLocaleString()} · {event.event} ·{' '}
+              {event.counted ? 'Counted' : 'Logged only'}
+            </p>
+          ))
+        ) : (
+          <p>No events recorded.</p>
+        )}
+      </section>
+      <form className="q-sheet" onSubmit={submit}>
+        <h2>{row.submitted ? 'Reopen attempt' : 'Adjust time'}</h2>
+        {row.submitted && <p>Saved answers and the timeline stay. The violation count resets.</p>}
+        <label>
+          {row.submitted ? 'Minutes from now' : 'Extra minutes'}
+          <input
+            name="minutes"
+            type="number"
+            min={row.submitted ? 1 : 0}
+            max={480}
+            defaultValue={row.submitted ? 10 : row.attempt ? 0 : row.extra}
+            required
+          />
+        </label>
+        <label>
+          Reason
+          <textarea name="reason" maxLength={500} required />
+        </label>
+        <button disabled={busy}>{row.submitted ? 'Reopen attempt' : 'Save adjustment'}</button>
+        <p role="status">{message}</p>
+      </form>
+    </div>
+  );
+}
+
+export default function QuizMonitor({ quiz, session, back }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [student, select] = useState(null);
+  const [revision, reload] = useState(0);
+  useEffect(() => {
+    let active = true,
+      busy = false,
+      channel;
+    async function refresh() {
+      if (!active || busy) return;
+      busy = true;
+      try {
+        const response = await quizRpc(session, 'admin_monitor', { quiz: quiz.id });
+        if (!active) return;
+        setData(response);
+        setError('');
+        if (!channel && response.topic)
+          channel = supabase
+            .channel(response.topic)
+            .on('broadcast', { event: 'refresh' }, refresh)
+            .subscribe();
+      } catch (e) {
+        if (active) setError(e.message);
+      } finally {
+        busy = false;
+      }
+    }
+    void refresh();
+    const interval = setInterval(refresh, 8000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [quiz.id, revision, session.token]);
+  const students = data?.students || [];
+  const current = students.find((s) => s.student === student);
+  return (
+    <>
+      <button className="q-link" onClick={back}>
+        <ArrowLeft /> Quizzes
+      </button>
+      <div className="q-row">
+        <div>
+          <h1>{quiz.title}</h1>
+          <p>
+            {students.filter((s) => s.submitted).length} of {students.length} submitted · {quiz.total}{' '}
+            {quiz.total === 1 ? 'mark' : 'marks'} · Closes {formatDate(quiz.closes)}
+          </p>
+        </div>
+        <button className="q-primary" disabled={!data} onClick={() => download(students)}>
+          <Download /> Export marks
+        </button>
+      </div>
+      <p>Browser events are signals for review. Supervise the room and check for other devices.</p>
+      {error && <p role="alert">{error}</p>}
+      {data && (
+        <>
+          {current && (
+            <Review
+              key={student + '-' + current.submitted}
+              row={current}
+              save={async (changes) => {
+                await quizRpc(session, 'admin_reopen', { quiz: quiz.id, ...changes });
+                reload((n) => n + 1);
+              }}
+            />
+          )}
+          <section className="q-paper">
+            <h2>Live monitor</h2>
+            <div className="q-table">
+              <table>
+                <thead>
+                  <tr>
+                    {['Student', 'Status', 'Answered', 'Violations', 'Marks', 'Review'].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((s) => (
+                    <tr key={s.student}>
+                      <td>
+                        {s.name}
+                        <br />
+                        <small>{s.roll}</small>
+                      </td>
+                      <td>{status(s)}</td>
+                      <td>
+                        {s.answered}/{quiz.count}
+                      </td>
+                      <td>{s.violations ?? '—'}</td>
+                      <td>{s.score ?? '—'}</td>
+                      <td>
+                        <button
+                          onClick={() => {
+                            select(s.student);
+                            window.scrollTo(0, 0);
+                          }}
+                        >
+                          Review
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <details className="q-paper">
+            <summary>Audit log</summary>
+            {data.audit?.map((log, i) => (
+              <p key={i}>
+                {new Date(log.logged).toLocaleString()} · {log.action}{' '}
+                {students.find((s) => s.student === log.student)?.name} · {log.detail}
+              </p>
+            ))}
+          </details>
+        </>
+      )}
+    </>
+  );
+}

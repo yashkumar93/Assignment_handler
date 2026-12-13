@@ -26,6 +26,7 @@ import {
 
 const ProfilePage = lazy(() => import('./components/ProfilePage'));
 const StudentChat = lazy(() => import('./components/StudentChat'));
+const QuizList = lazy(() => import('./components/QuizList'));
 const PollsPage = lazy(() => import('./components/PollsPage'));
 const PresentationsPage = lazy(() => import('./components/PresentationsPage'));
 const GitHubGuide = lazy(() => import('./components/GitHubGuide'));
@@ -46,6 +47,7 @@ const pageLoading = <div className="wrap portal-page-intro" role="status"><p>Loa
 
 function resolveRouteFromHash(rawHash = '') {
   const hash = rawHash.replace(/^#/, '').toLowerCase().trim();
+  if (hash === 'quizzes') return { view: 'quizzes' };
   if (hash === 'profile') return { view: 'profile' };
   if (hash === 'instructor' || hash === 'dashboard') return { view: 'instructor' };
   if (hash === 'student-chat') return { view: 'student-chat' };
@@ -218,7 +220,8 @@ export default function App() {
   });
   const [coverReturnTrack, setCoverReturnTrack] = useState(null);
   const appRef = useRef(null);
-  const presentations = usePresentations(studentSession?.token, currentView === 'presentations');
+  const presentations = usePresentations(currentView === 'quizzes' ? null : studentSession?.token, currentView === 'presentations');
+  const [playing, setPlaying] = useState(false);
   const previousView = useRef(currentView);
 
   useEffect(() => {
@@ -229,6 +232,10 @@ export default function App() {
 
   useEffect(() => {
     const handleHash = () => {
+      if (playing && studentSession) {
+        history.replaceState(null, '', '#quizzes');
+        return;
+      }
       const resolved = resolveRouteFromHash(window.location.hash);
       if (!resolved) return; // Ignore in-page section anchors like #top or #lab-overview
       if (resolved.track) setSelectedTrack(resolved.track);
@@ -237,7 +244,7 @@ export default function App() {
     };
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
+  }, [playing, studentSession]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -398,6 +405,15 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
         />
+      ) : currentView === 'quizzes' ? (
+        <>
+          {!playing && <Navbar onBackToHome={handleBackToLanding} onBackToAssignment={handleBackToLanding}
+            backLabel="Workspace" studentName={studentName} profileStudent={studentSession.student}
+            theme={theme} onToggleTheme={toggleTheme} />}
+          <Suspense fallback={pageLoading}>
+            <QuizList key={studentSession.token} session={studentSession} onPlaying={setPlaying} onExpired={handleLogout} />
+          </Suspense>
+        </>
       ) : currentView === 'presentations' ? (
         <>
           <Navbar onBackToHome={handleBackToLanding} onBackToAssignment={handleBackToLanding}
@@ -768,8 +784,8 @@ export default function App() {
       )}
 
       {/* Global Realtime Online Clipboard Modal */}
-      {studentSession && !['student-chat','presentations'].includes(currentView) && !showClipboardModal && <StudyChat key={studentSession.token} token={studentSession.token} />}
-      {studentSession && currentView !== 'presentations' && (
+      {studentSession && !['student-chat','presentations','quizzes'].includes(currentView) && !showClipboardModal && <StudyChat key={studentSession.token} token={studentSession.token} />}
+      {studentSession && !['presentations','quizzes'].includes(currentView) && (
         <OnlineClipboardModal
           isOpen={showClipboardModal}
           onClose={() => setShowClipboardModal(false)}

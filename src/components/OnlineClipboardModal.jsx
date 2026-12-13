@@ -100,7 +100,8 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName, can
           return;
         }
         if (data) setItems(data);
-        setFeedError(Boolean(error));
+        if (error?.code === 'PZ001') setItems([]);
+        setFeedError(error?.code === 'PZ001' ? 'quiz' : Boolean(error));
         setIsLoading(false);
       } else if (isMounted) {
         setIsLoading(false);
@@ -108,6 +109,9 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName, can
     }
 
     loadData();
+    const recheck = () => { if (isOpen) void loadData(true); };
+    const timer = isOpen ? setInterval(recheck, 7000) : null;
+    window.addEventListener('focus', recheck);
 
     // Subscribe to lightweight sync notifications and re-fetch through authenticated RPC
     const unsubscribeBroadcast = subscribeToClipboardBroadcast(
@@ -123,9 +127,11 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName, can
 
     return () => {
       isMounted = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', recheck);
       unsubscribeBroadcast();
     };
-  }, [loadAttempt, sessionToken]);
+  }, [loadAttempt, sessionToken, isOpen]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -407,7 +413,7 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName, can
                 </h2>
                 <div className={`clipboard-live-pill ${isRealtimeActive && !feedError ? 'is-active' : ''}`}>
                   <span className="live-radio-dot" aria-hidden="true" />
-                  <span>{feedError ? 'Connection issue' : isRealtimeActive ? 'Live feed' : 'Offline'}</span>
+                  <span>{feedError === 'quiz' ? 'Quiz in progress' : feedError ? 'Connection issue' : isRealtimeActive ? 'Live feed' : 'Offline'}</span>
                 </div>
               </div>
               <p className="clipboard-subtitle">
@@ -582,7 +588,7 @@ export default function OnlineClipboardModal({ isOpen, onClose, studentName, can
             <div className="clipboard-empty-state motion-reveal">
               <span className="clipboard-state-icon"><WifiOff size={23} aria-hidden="true" /></span>
               <h3 className="clipboard-empty-title">Clipboard unavailable</h3>
-              <p className="clipboard-empty-desc">Check your connection, then try loading the clipboard again.</p>
+              <p className="clipboard-empty-desc">{feedError === 'quiz' ? 'Finish your quiz before using Live Clipboard.' : 'Check your connection, then try loading the clipboard again.'}</p>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => {
                 searchRef.current?.focus({ preventScroll: true });
                 setLoadAttempt(attempt => attempt + 1);

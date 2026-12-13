@@ -98,6 +98,7 @@ export default function LandingPage({
             <div className="workspace-secondary-actions">
               <a className="polls-entry" href="#polls">Class polls <ArrowRight size={17} /></a>
               <a className="polls-entry" href="#presentations">Presentations <ArrowRight size={17} /></a>
+              <a className="polls-entry" href="#quizzes">Quizzes <ArrowRight size={17} /></a>
             </div>
         </section>
 
