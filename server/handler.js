@@ -43,6 +43,7 @@ export function createStudyHandler(env) {
         body: JSON.stringify({ p_session_token: token }),
       });
       const allowed = await auth.json();
+      if (allowed?.code === 'PZ001') return reply(403, 'Finish your quiz before using the study assistant.');
       if (allowed?.code === '42501') return reply(401, 'Please sign in again.');
       if (!auth.ok) return reply(503, 'The study assistant could not verify your session.');
       if (allowed !== true) return reply(429, 'Please wait a minute before asking another question.');

@@ -4,12 +4,16 @@ import react from "@vitejs/plugin-react";
 
 async function mountLocalApi(server) {
   const { createStudyHandler } = await import('./server/handler.js');
-  server.middlewares.use('/api/chat', createStudyHandler(loadEnv(server.config.mode, server.config.envDir, '')));
+  const { createLoginHandler } = await import('./server/login.js');
+  const env=loadEnv(server.config.mode, server.config.envDir, '');
+  server.middlewares.use('/api/login', createLoginHandler(env));
+  server.middlewares.use('/api/chat',createStudyHandler(env));
 }
 
 export default defineConfig({
+  envPrefix: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'],
   plugins: [react(), {
-    name: 'local-study-chat',
+    name: 'local-space-api',
     configureServer: mountLocalApi,
     configurePreviewServer: mountLocalApi,
   }],

@@ -347,7 +347,7 @@ export function clearStoredStudentSession() {
 }
 
 /**
- * Authenticate student via Supabase RPC (bcrypt-verified server-side)
+ * Exchange credentials for the portal session through the same-origin API.
  */
 export async function loginStudent(username, password) {
   if (!supabase) {
@@ -368,19 +368,24 @@ export async function loginStudent(username, password) {
   }
 
   try {
-    const { data, error } = await supabase.rpc('login_student', {
-      p_username: trimmedUsername,
-      p_password: rawPassword,
+    const response = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: trimmedUsername, password: rawPassword }),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
     });
-
-    if (error) throw error;
-
-    if (!data?.authenticated || !data?.session_token || !data?.student?.username) {
-      return {
-        data: null,
-        error: new Error(data?.error || 'Invalid username or password.'),
-      };
+    if (!response.ok) {
+      const message = {
+        400: 'Check your username and password.',
+        401: 'Invalid username or password.',
+        429: 'Too many attempts. Try again in a minute.',
+      }[response.status] || 'Sign-in is temporarily unavailable. Please try again.';
+      return { data: null, error: new Error(message) };
     }
+    const data = await response.json();
+    if (!data?.session_token || !data?.student?.username || !data?.expires_at) throw new Error();
 
     const session = {
       token: data.session_token,
@@ -389,11 +394,10 @@ export async function loginStudent(username, password) {
     };
     saveStoredStudentSession(session);
     return { data: session, error: null };
-  } catch (err) {
-    console.error('Student login error:', err);
+  } catch {
     return {
       data: null,
-      error: new Error(err?.message || 'Unable to sign in right now. Please try again.'),
+      error: new Error('Unable to sign in right now. Please try again.'),
     };
   }
 }

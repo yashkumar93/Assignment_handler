@@ -1,0 +1,5 @@
+type,question,option_a,option_b,option_c,option_d,answer,marks,topic,difficulty
+single,"Which element represents a link, given an href?",<a>,<p>,<div>,<span>,A,1,HTML,Easy
+multiple,Which are CSS layout systems?,Grid,Canvas,Flexbox,JSON,A|C,2,CSS,Medium
+boolean,The alt attribute describes an image.,,,,,True,1,HTML,Easy
+numeric,How many bits are in a byte?,,,,,8,1,Computing,Easy

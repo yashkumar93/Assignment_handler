@@ -7,7 +7,7 @@
 ## Key Features
 
 ### 1. Authentication & Session Security
-- **Custom Credential Login ([LoginPage.jsx](src/components/LoginPage.jsx)):** Entire portal (including course tracks, Live Clipboard, chat, polls, and presentations) sits behind a login wall.
+- **Student sign-in** uses [LoginPage.jsx](src/components/LoginPage.jsx) for form feedback and [POST /api/login](server/login.js) for credential verification. Only the server can invoke the password RPC. The browser stores the returned session in local storage and uses it for session-checked Supabase calls.
 - **Session Lifecycle ([App.jsx](src/App.jsx), [supabase.js](src/lib/supabase.js)):** Passwords are verified against `private.student_credentials` via `pgcrypto` (`login_student`), issuing SHA-256-hashed opaque session tokens stored in `private.student_sessions` with a **30-minute idle expiration** (`SESSION_IDLE_MS`) automatically extended by `record_student_activity`.
 - **Fail-Closed Database Access:** Direct `anon`/`authenticated` PostgREST access on `public.students`, `public.class_links`, and all `private.*` tables is revoked and denied by RLS (`USING (false)`). All reads and writes go through session-validated `SECURITY DEFINER` RPCs (`private.require_valid_student_session`).
 
@@ -50,11 +50,13 @@
 ```text
 portfolio-assignment/
 ├── api/
+│   ├── login.js                 # Vercel student login endpoint
 │   └── chat.js                  # Vercel serverless endpoint wrapping createStudyHandler
 ├── public/
 │   ├── geeta-university-header.png
 │   └── geeta-university-logo.png
 ├── server/
+│   ├── login.js                 # Shared Vite and Vercel sign-in handler
 │   ├── handler.js               # Groq study assistant HTTP handler + Supabase session/rate-limit check
 │   └── study.js                 # Course curriculum context & question matching helpers
 ├── src/
@@ -101,12 +103,14 @@ portfolio-assignment/
 │   └── portal.css               # Login shell, header, profile, and dashboard styles
 ├── supabase-schema.sql          # Idempotent SQL schema, policies, and core RPCs
 ├── vercel.json                  # Vercel Vite build & output config
-└── vite.config.js               # Vite config, manual chunks, local /api/chat middleware
+└── vite.config.js               # Vite config, manual chunks, local login and chat middleware
 ```
 
 ---
 
 ## Database Setup (Supabase)
+
+For existing Space databases, follow the [sign-in rollout steps](QUIZZES.md#sign-in-configuration). Apply [supabase-login.sql](supabase-login.sql) with the new client and server to limit failed sign-ins and revoke browser access to the password RPC.
 
 Apply [supabase-schema.sql](supabase-schema.sql) (or your project migrations) in the target Supabase project. Key tables live across `public` and `private` schemas:
 
@@ -138,9 +142,10 @@ Configure these variables in `.env.local` for local development and in Vercel Pr
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Client & Server | Your Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Client & Server | Your Supabase project `anon` public API key |
+| `SUPABASE_SECRET_KEY` | Server-only | Supabase secret key for sign-in. For a legacy service role JWT use `SUPABASE_SERVICE_ROLE_KEY` instead. |
 | `GROQ_API_KEY` | Server-only | Groq API key used by `api/chat.js` and `server/handler.js` |
 
-*(Never expose `GROQ_API_KEY` with a `VITE_` prefix.)*
+Keep all server keys out of `VITE_` variables.
 
 ---
 
@@ -150,9 +155,9 @@ Configure these variables in `.env.local` for local development and in Vercel Pr
 # 1. Install dependencies
 npm install
 
-# 2. Configure .env.local with VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and GROQ_API_KEY
+# 2. Configure .env.local with the four settings listed above
 
-# 3. Start Vite dev server (runs on http://localhost:3000 with /api/chat middleware)
+# 3. Start Vite at http://localhost:3000 with the login and chat endpoints
 npm run dev
 ```
 
@@ -160,7 +165,7 @@ npm run dev
 
 ```bash
 npm run build     # Outputs production bundle to dist/
-npm run preview   # Previews built dist/ locally with /api/chat mounted
+npm run preview   # Previews built dist/ locally with login and chat
 ```
 
 ---
@@ -171,9 +176,9 @@ npm run preview   # Previews built dist/ locally with /api/chat mounted
 - **Framework:** `vite`
 - **Build Command:** `npm run build`
 - **Output Directory:** `dist`
-- **Serverless Function:** `api/chat.js` serves `POST /api/chat`
+- **Serverless functions** serve `POST /api/login` and `POST /api/chat`.
 
-Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `GROQ_API_KEY` in Vercel and redeploy after any environment changes.
+Set the four environment variables above in Vercel and redeploy after any environment changes.
 
 ---
 

@@ -15,7 +15,7 @@ async function roomAction(token, payload) {
   };
   const [name, args] = calls[payload.action];
   const { data, error } = await callSessionRpc(name, args, token);
-  return { data: error ? { message: error.code === 'PGRST202' ? 'The student chat database setup is pending.' : 'Could not reach student chat.' } : data,
+  return { data: error ? { message: error.code === 'PZ001' ? error.message : error.code === 'PGRST202' ? 'The student chat database setup is pending.' : 'Could not reach student chat.' } : data,
     status: isStudentAuthError(error) ? 401 : undefined, error };
 }
 
@@ -43,6 +43,7 @@ export default function StudentChat({ session, onExpired }) {
         if (!active) return;
         if (status === 401) return expired.current();
         setReadError(error ? data?.message || 'Could not load messages. Reconnecting…' : '');
+        if (error?.code === 'PZ001') setRows([]);
         if (Array.isArray(data)) setRows(data);
       }
       if (active) timer = setTimeout(load, 3000);
