@@ -279,6 +279,7 @@ export default function QuizBuilder({ quiz, bank, session, back }) {
       await quizRpc(session, 'admin_save', {
         ...form,
         id: quiz.id,
+        violation_limit: 6,
         opens: new Date(form.opens),
         closes: new Date(form.closes),
         questions: questions.map((q) => (q.id ? { id: q.id } : q)),

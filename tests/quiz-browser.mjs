@@ -150,8 +150,12 @@ try {
   await shot('builder');
   await button('Preview quiz').click();
   await page.getByText('Answer: 8', { exact: true }).waitFor();
+  const publishRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' && request.url().endsWith('/rest/v1/rpc/quiz_admin_save'),
+  );
   await button('Publish to all students').click();
-  await page.getByText('Web basics', { exact: true }).waitFor();
+  assert.equal((await publishRequest).postDataJSON().p_data.violation_limit, 6);
+  await page.locator('article').getByText('Web basics', { exact: true }).waitFor();
   await page.locator('article').filter({ hasText: sample.title }).getByRole('button').click();
   await page.getByText('Live monitor', { exact: true }).waitFor();
   await page.locator('tr').filter({ hasText: 'Maya Shah' }).getByRole('button').click();
