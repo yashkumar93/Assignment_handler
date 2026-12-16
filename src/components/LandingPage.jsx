@@ -13,7 +13,11 @@ const COURSES = [
   { id: 'btn-genai-track', track: 'genai', label: 'LLM Applications', icon: Braces },
 ];
 
+const HEADLINE = 'Your assignment\nworkspace.';
+const BANDS = ['cover', 'chat', 'polls', 'presentations', 'quizzes'];
+
 export default function LandingPage({
+  showIntro,
   onSelectTrack,
   onOpenCoverPageBuilder,
   onOpenClipboard,
@@ -85,8 +89,18 @@ export default function LandingPage({
         onOpenInstructor={onOpenInstructor}
       />
       <main className="classroom-home" tabIndex={-1}>
+        {showIntro && (
+          <div className="workspace-wipe" aria-hidden="true">
+            {BANDS.map(color => <span key={color} style={{ background: `var(--workspace-${color})` }} />)}
+          </div>
+        )}
         <section className="classroom-intro" aria-labelledby="workspace-heading">
-            <h1 id="workspace-heading">Your assignment<br />workspace.</h1>
+            <h1 id="workspace-heading" aria-label={HEADLINE.replace('\n', ' ')}>
+              {showIntro ? Array.from(HEADLINE, (letter, index) => (
+                letter === '\n' ? <br key={index} /> :
+                  <span className="workspace-letter" aria-hidden="true" key={index}>{letter}</span>
+              )) : HEADLINE}
+            </h1>
             <p>Explore your courses, prepare a cover page, and get your next submission ready.</p>
             <div className="workspace-actions">
               <button type="button" className="portal-cover-link" id="btn-cover-page-builder" onClick={onOpenCoverPageBuilder}>

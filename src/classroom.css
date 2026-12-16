@@ -29,6 +29,37 @@
 }
 .portal-header:not(.portal-login-shell .portal-header) :is(.portal-nav-button, .portal-student-badge) { border-radius: 99px; }
 .portal-header:not(.portal-login-shell .portal-header) .portal-brand { font-size: 1.1rem; letter-spacing: -.045em; }
+.classroom-home {
+  --workspace-cover: #ffda51;
+  --workspace-chat: #9ccdea;
+  --workspace-polls: #b7aae7;
+  --workspace-presentations: #95d2b3;
+  --workspace-quizzes: #ffb69c;
+}
+.workspace-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 111;
+  display: grid;
+  grid-auto-rows: 1fr;
+  overflow: hidden;
+  pointer-events: none;
+}
+.workspace-wipe > span { margin-bottom: -1px; }
+.workspace-letter { position: relative; }
+.workspace-letter::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + .055em);
+  bottom: .25em;
+  width: .045em;
+  height: .85em;
+  background: currentColor;
+  opacity: var(--caret, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-wipe { display: none; }
+}
 .classroom-home .classroom-intro {
   display: grid;
   align-content: center;
@@ -46,7 +77,7 @@
   letter-spacing: -.062em;
   line-height: .98;
 }
-.classroom-intro h1 { color: inherit; font-size: clamp(3rem, 7vw, 6.65rem); }
+.classroom-intro h1 { color: inherit; font-size: clamp(3rem, 7vw, 6.65rem); white-space: pre-line; }
 .classroom-intro p {
   margin: 1.25rem 0;
   max-width: 46ch;
@@ -56,16 +87,16 @@
 .workspace-actions { display: flex; gap: .65rem; justify-content: center; flex-wrap: wrap; margin-top: .5rem; }
 .workspace-secondary-actions { display: flex; gap: .65rem; justify-content: center; flex-wrap: wrap; margin-top: .75rem; }
 .workspace-actions .portal-cover-link { margin: 0; border-radius: 99px; color: #201f1c; }
-.workspace-actions #btn-cover-page-builder { background: #ffda51; color: #201f1c; }
+.workspace-actions #btn-cover-page-builder { background: var(--workspace-cover); color: #201f1c; }
 .workspace-actions #btn-cover-page-builder:hover { background: #ffe273; box-shadow: inset 0 0 0 2px currentColor; }
-.workspace-actions a[href="#student-chat"] { background: #9ccdea; color: #201f1c; }
+.workspace-actions a[href="#student-chat"] { background: var(--workspace-chat); color: #201f1c; }
 .workspace-actions a[href="#student-chat"]:hover { background: #b0daf2; box-shadow: inset 0 0 0 2px currentColor; }
 .workspace-secondary-actions .polls-entry { min-height: 48px; padding: .72rem 1.15rem; }
-.workspace-secondary-actions a[href="#quizzes"] { background: #ffb69c; color: #201f1c; }
+.workspace-secondary-actions a[href="#quizzes"] { background: var(--workspace-quizzes); color: #201f1c; }
 .workspace-secondary-actions a[href="#quizzes"]:hover { background: #ffc6af; box-shadow: inset 0 0 0 2px currentColor; }
-.workspace-secondary-actions a[href="#polls"] { background: #b7aae7; color: #201f1c; }
+.workspace-secondary-actions a[href="#polls"] { background: var(--workspace-polls); color: #201f1c; }
 .workspace-secondary-actions a[href="#polls"]:hover { background: #c7bcf0; box-shadow: inset 0 0 0 2px currentColor; }
-.workspace-secondary-actions a[href="#presentations"] { background: #95d2b3; color: #201f1c; }
+.workspace-secondary-actions a[href="#presentations"] { background: var(--workspace-presentations); color: #201f1c; }
 .workspace-secondary-actions a[href="#presentations"]:hover { background: #a8dec2; box-shadow: inset 0 0 0 2px currentColor; }
 .classroom-home .course-shelf { padding: clamp(2.6rem, 6vw, 5rem) 1.25rem; background: var(--class-shelf); color: var(--class-shelf-text); }
 .course-shelf h2 { margin-bottom: 2rem; text-align: center; color: inherit; font-size: clamp(2.4rem, 5vw, 4.5rem); }

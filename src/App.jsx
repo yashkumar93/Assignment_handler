@@ -13,6 +13,7 @@ import TrackAssessmentPage from './components/TrackAssessmentPage';
 import LabCoverPageBuilder from './components/LabCoverPageBuilder';
 import InstructorDashboard from './components/InstructorDashboard';
 import usePresentations from './lib/usePresentations';
+import useWorkspaceIntro from './lib/useWorkspaceIntro';
 import {
   clearStoredStudentSession,
   logoutStudent,
@@ -223,6 +224,7 @@ export default function App() {
   const presentations = usePresentations(currentView === 'quizzes' ? null : studentSession?.token, currentView === 'presentations');
   const [playing, setPlaying] = useState(false);
   const previousView = useRef(currentView);
+  const showWorkspaceIntro = useWorkspaceIntro(appRef, Boolean(studentSession), currentView);
 
   useEffect(() => {
     if (previousView.current === currentView) return;
@@ -459,6 +461,7 @@ export default function App() {
         </>
       ) : currentView === 'landing' ? (
         <LandingPage
+          showIntro={showWorkspaceIntro}
           onSelectTrack={handleSelectTrack}
           onOpenCoverPageBuilder={handleOpenCoverPageBuilder}
           onOpenClipboard={() => setShowClipboardModal(true)}
