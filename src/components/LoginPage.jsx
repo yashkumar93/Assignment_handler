@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  ArrowRight,
   CircleAlert,
   Eye,
   EyeOff,
-  LoaderCircle,
   Lock,
   Moon,
   Sun,
@@ -15,6 +13,9 @@ import { loginStudent } from '../lib/supabase';
 import { ProgressiveBlur } from './ui/skiper-ui/skiper41';
 
 import SkipperCanvas from './SkipperCanvas';
+import { GlassActionButton } from './liquid-glass/glass-action-button';
+
+const SIGN_IN_WAVE = ['#0b3fb8', '#0a6cff', '#5aa9ff', '#d6e9ff'];
 
 export default function LoginPage({ onLoginSuccess, theme, onToggleTheme }) {
   const [username, setUsername] = useState('');
@@ -22,32 +23,32 @@ export default function LoginPage({ onLoginSuccess, theme, onToggleTheme }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const signedInSession = useRef(null);
 
   const themeLabel = theme === 'dark' ? 'Use light theme' : 'Use dark theme';
   const ThemeIcon = theme === 'dark' ? Sun : Moon;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (isSubmitting) return;
-
+  const handleSignIn = async () => {
     const cleanUsername = username.trim();
     if (!cleanUsername || !password) {
-      setError('Please enter both your username and password.');
-      return;
+      throw new Error('Please enter both your username and password.');
     }
 
     setError('');
     setIsSubmitting(true);
 
     const { data, error: authError } = await loginStudent(cleanUsername, password);
-    setIsSubmitting(false);
 
     if (authError || !data) {
-      setError(authError?.message || 'Invalid username or password.');
-      return;
+      throw authError || new Error('Invalid username or password.');
     }
 
-    onLoginSuccess(data);
+    signedInSession.current = data;
+  };
+
+  const handleSignInError = (authError) => {
+    setIsSubmitting(false);
+    setError(authError.message || 'Unable to sign in right now. Please try again.');
   };
 
   return (
@@ -87,7 +88,7 @@ export default function LoginPage({ onLoginSuccess, theme, onToggleTheme }) {
           <p>Enter the credentials assigned to you.</p>
         </div>
 
-        <form className="portal-login-form" onSubmit={handleSubmit} noValidate>
+        <form className="portal-login-form" onSubmit={(event) => event.preventDefault()} noValidate>
           <div className="portal-login-field">
             <label htmlFor="login-username">Username</label>
             <div className="portal-login-input-wrap">
@@ -152,24 +153,24 @@ export default function LoginPage({ onLoginSuccess, theme, onToggleTheme }) {
             </div>
           )}
 
-          <button
+          <GlassActionButton
             type="submit"
             id="btn-student-login"
-            className="portal-login-submit"
-            disabled={isSubmitting}
+            size="lg"
+            material="tinted"
+            className="portal-login-glass-action bg-[#0a6cff] text-white"
+            pendingLabel="Signing in"
+            successLabel="Signed in"
+            onAction={handleSignIn}
+            onActionError={handleSignInError}
+            sweep={{
+              from: 'center',
+              colors: SIGN_IN_WAVE,
+              change: () => onLoginSuccess(signedInSession.current),
+            }}
           >
-            {isSubmitting ? (
-              <>
-                <LoaderCircle className="spin-animate" size={18} aria-hidden="true" />
-                <span>Signing in…</span>
-              </>
-            ) : (
-              <>
-                <span>Sign in</span>
-                <ArrowRight size={18} aria-hidden="true" />
-              </>
-            )}
-          </button>
+            Sign in
+          </GlassActionButton>
         </form>
 
         <p className="portal-login-footnote">

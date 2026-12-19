@@ -771,6 +771,19 @@ button.portal-assessment-row:hover { background: var(--color-bg-surface-alt); }
   font-weight: 600;
   line-height: 1.4;
 }
+.portal-login-glass-action {
+  justify-content: center;
+  justify-self: stretch;
+  margin-top: 0.25rem;
+  padding-left: 24px;
+  line-height: 1.2;
+}
+/* Keep the glass label's blur mask padded despite the global element reset. */
+.portal-login-glass-action > .box-content {
+  box-sizing: content-box;
+  margin: -16px;
+  padding: 16px;
+}
 .portal-login-submit {
   display: inline-flex;
   align-items: center;
